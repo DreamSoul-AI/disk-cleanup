@@ -6,10 +6,20 @@ import sys
 import unittest
 from unittest.mock import patch
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "disk_cleanup"))
 
 import disk_tool
 
+
+pytestmark = [
+    pytest.mark.unit,
+    pytest.mark.content,
+    pytest.mark.p1,
+    pytest.mark.cost(cost_class="c1"),
+    pytest.mark.result_type("categorical", detail="summary"),
+]
 
 ROOT = Path("C:/")
 TEMP = str(ROOT / "Sample" / "Temp")
