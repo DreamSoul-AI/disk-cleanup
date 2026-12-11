@@ -9,7 +9,6 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "disk_cleanup"))
 
 import disk_tool
-import windows_cleanup
 
 
 ROOT = Path("C:/")
@@ -52,6 +51,8 @@ def preview_row(*, status="complete", skipped=0, candidate_bytes=CANDIDATE_BYTES
 
 
 def invoke_inventory(inventory, preview, discovery_errors=None, *, drives=()):
+    import windows_cleanup
+
     output = io.StringIO()
     args = ["--tool", "disk_inventory", "--json"]
     for drive in drives:
@@ -75,6 +76,7 @@ def render(report):
     return output.getvalue()
 
 
+@unittest.skipUnless(sys.platform == "win32", "The disk inventory CLI requires Windows")
 class InventoryReportingTest(unittest.TestCase):
     def test_complete_inventory_distinguishes_observed_candidates_from_release(self):
         preview = preview_row()
