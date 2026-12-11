@@ -13,12 +13,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "disk_clean
 import disk_tool
 
 
+IS_WINDOWS = sys.platform == "win32"
+WINDOWS_ONLY_REASON = "The disk inventory CLI requires Windows"
+
 pytestmark = [
     pytest.mark.unit,
     pytest.mark.content,
     pytest.mark.p1,
     pytest.mark.cost(cost_class="c1"),
     pytest.mark.result_type("categorical", detail="summary"),
+    pytest.mark.skipif(not IS_WINDOWS, reason=WINDOWS_ONLY_REASON),
 ]
 
 ROOT = Path("C:/")
@@ -86,7 +90,7 @@ def render(report):
     return output.getvalue()
 
 
-@unittest.skipUnless(sys.platform == "win32", "The disk inventory CLI requires Windows")
+@unittest.skipUnless(IS_WINDOWS, WINDOWS_ONLY_REASON)
 class InventoryReportingTest(unittest.TestCase):
     def test_complete_inventory_distinguishes_observed_candidates_from_release(self):
         preview = preview_row()
