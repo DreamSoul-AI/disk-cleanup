@@ -72,6 +72,9 @@ class Rule:
     directory: Path
 
 
+CleanupGroups = dict[str, dict[Rule, set[tuple[CandidateFile, ...]]]]
+
+
 kernel = ctypes.WinDLL("kernel32", use_last_error=True)
 kernel.CreateFileW.argtypes = (
     wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
@@ -192,10 +195,17 @@ def package_sha1(handle: int) -> str:
         digest.update(buffer[:count.value])
 
 
-def remove_group(files: tuple[CandidateFile, ...]) -> tuple[dict, int]:
+def remove_group(files: tuple[CandidateFile, ...], *,
+                 outcomes: dict[CandidateFile, str] | None = None) -> tuple[dict, int]:
     """Recheck every member under pinned directories and exclusive file handles."""
     stats = Counter()
     marked = []
+
+    def record(status: str, affected: tuple[CandidateFile, ...]) -> None:
+        stats[status] += len(affected)
+        if outcomes is not None:
+            outcomes.update((item, status) for item in affected)
+
     try:
         with ExitStack() as stack:
             for parent in dict.fromkeys(item.path.parent for item in files):
@@ -208,12 +218,15 @@ def remove_group(files: tuple[CandidateFile, ...]) -> tuple[dict, int]:
                 handles.append(stack.enter_context(open_file(item.path, access, 0)))
             current = [identify(handle) for handle in handles]
             if any(info.links != 1 for info in current):
-                return {"skipped_multiple_links": len(files)}, 0
+                record("skipped_multiple_links", files)
+                return dict(stats), 0
             if any(info != item.identity for item, info in zip(files, current)):
-                return {"skipped_changed": len(files)}, 0
+                record("skipped_changed", files)
+                return dict(stats), 0
             if any(item.expected_sha1 is not None and package_sha1(handle) != item.expected_sha1
                    for item, handle in zip(files, handles)):
-                return {"protected_checksum_mismatch": len(files)}, 0
+                record("protected_checksum_mismatch", files)
+                return dict(stats), 0
             for item, handle in zip(files, handles):
                 delete = ctypes.c_bool(True)
                 if not kernel.SetFileInformationByHandle(
@@ -222,21 +235,21 @@ def remove_group(files: tuple[CandidateFile, ...]) -> tuple[dict, int]:
                     raise ctypes.WinError(ctypes.get_last_error())
                 marked.append(item)
     except ValueError:
-        stats["skipped_protected"] += len(files) - len(marked)
+        record("skipped_protected", files[len(marked):])
     except OSError as error:
-        stats[status_for(error)] += len(files) - len(marked)
+        record(status_for(error), files[len(marked):])
 
     removed_bytes = 0
     for item in marked:
         try:
             item.path.lstat()
         except FileNotFoundError:
-            stats["removed"] += 1
+            record("removed", (item,))
             removed_bytes += item.identity.size
         except OSError:
-            stats["unverified"] += 1
+            record("unverified", (item,))
         else:
-            stats["pending_or_recreated"] += 1
+            record("pending_or_recreated", (item,))
     return dict(stats), removed_bytes
 
 
@@ -410,37 +423,57 @@ def volume_free(root: Path, stats: Counter) -> int | None:
 
 def clean_volumes(
     volumes: dict[str, Path], local_data: Path | None, pip_cache: Path | None, *, execute: bool,
+    capture: CleanupGroups | None = None, approved: CleanupGroups | None = None,
 ) -> dict:
     """Clean discovered rule locations. Only real volume roots receive a free-space delta."""
     cutoff = (int(time.time()) - MIN_AGE_DAYS * 86400 + FILETIME_EPOCH) * 10_000_000
     results = {}
     partial_statuses = ("failed", "unverified", "pending_or_recreated", "volume_read_error", "volume_unavailable",
+                        "skipped_not_revalidated",
                         "skipped_access_denied",
                         "skipped_in_use", "skipped_changed", "skipped_missing")
-    for label, root in volumes.items():
+    for label in volumes if approved is None else approved:
+        root = volumes.get(label)
         stats = Counter()
         rule_locations = []
         bytes_removed = 0
         candidate_bytes = 0
-        baseline = volume_free(root, stats)
-        rules = rules_for(root, local_data, pip_cache)
+        scoped = None if approved is None else approved[label]
+        remaining = None if scoped is None else {rule: set(groups) for rule, groups in scoped.items()}
+        outcomes = None if scoped is None else {}
+        baseline = volume_free(root, stats) if root is not None else None
+        if capture is not None:
+            capture[label] = {}
         try:
+            if root is None:
+                raise ValueError("卷不可用")
             with pinned_directories(root):
                 pass
         except (OSError, ValueError):
             stats["volume_unavailable"] += 1
         else:
-            for rule in rules:
+            for rule in dict.fromkeys(rules_for(root, local_data, pip_cache)):
+                targets = remaining.get(rule) if remaining is not None else None
+                if remaining is not None and not targets:
+                    continue
                 rule_stats = Counter()
-                groups = list(find_candidates(rule, cutoff, rule_stats))
-                rule_stats["candidates"] = sum(len(files) for files in groups)
-                size_of_candidates = sum(item.identity.size for files in groups for item in files)
-                candidate_bytes += size_of_candidates
-                if execute:
-                    for files in groups:
-                        counts, size = remove_group(files)
+                discovered = list(find_candidates(rule, cutoff, rule_stats))
+                size_of_candidates = 0
+                for files in discovered:
+                    if targets is not None:
+                        if files not in targets:
+                            continue
+                        targets.remove(files)
+                    if capture is not None:
+                        capture[label].setdefault(rule, set()).add(files)
+                    rule_stats["candidates"] += len(files)
+                    size_of_candidates += sum(item.identity.size for item in files)
+                    if execute:
+                        counts, size = remove_group(files, outcomes=outcomes)
                         rule_stats.update(counts)
                         bytes_removed += size
+                rule_stats.setdefault("candidates", 0)
+                candidate_bytes += size_of_candidates
                 stats.update(rule_stats)
                 rule_locations.append({
                     "rule": rule.name,
@@ -448,7 +481,11 @@ def clean_volumes(
                     "counts": dict(rule_stats),
                     "candidate_logical_bytes": size_of_candidates,
                 })
-        final_free = volume_free(root, stats) if execute else None
+        if remaining:
+            unresolved = sum(len(files) for groups in remaining.values() for files in groups)
+            if unresolved:
+                stats["skipped_not_revalidated"] += unresolved
+        final_free = volume_free(root, stats) if execute and root is not None else None
         results[label] = {
             "status": "partial" if any(stats[key] for key in partial_statuses) else "complete",
             "rule_locations": rule_locations,
@@ -459,6 +496,14 @@ def clean_volumes(
             "free_after_bytes": final_free,
             "free_change_bytes": final_free - baseline if baseline is not None and final_free is not None else None,
         }
+        if scoped is not None:
+            results[label]["file_results"] = sorted((
+                {"path": str(item.path), "rule": rule.name, "logical_bytes": item.identity.size,
+                 "status": outcomes.get(item, "skipped_not_revalidated")}
+                for rule, groups in scoped.items()
+                for files in groups
+                for item in files
+            ), key=lambda item: item["path"].casefold())
     return {
         "mode": "cleanup" if execute else "preview",
         "scope": "fixed_volumes_known_rule_locations",

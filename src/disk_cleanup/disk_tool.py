@@ -326,7 +326,8 @@ def discover_rule_inputs(volumes: dict[str, Path]) -> tuple[Path | None, Path | 
     return local_data, pip_cache, discovery_errors
 
 
-def inventory_report(volumes: dict[str, Path], requested: list[str] | None, seconds: int, limit: int) -> dict:
+def inventory_report(volumes: dict[str, Path], requested: list[str] | None, seconds: int, limit: int,
+                     *, capture: dict | None = None) -> dict:
     from windows_cleanup import clean_volumes
 
     selected = dict.fromkeys(requested or volumes)
@@ -340,7 +341,8 @@ def inventory_report(volumes: dict[str, Path], requested: list[str] | None, seco
     errors = {}
     if present:
         local_data, pip_cache, errors = discover_rule_inputs(volumes)
-        previews = clean_volumes(present, local_data, pip_cache, execute=False)["volumes"]
+        preview_options = {"capture": capture} if capture is not None else {}
+        previews = clean_volumes(present, local_data, pip_cache, execute=False, **preview_options)["volumes"]
         for label, preview in previews.items():
             results[label]["cleanup_preview"] = preview
     for row in results.values():

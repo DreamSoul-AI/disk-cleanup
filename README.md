@@ -5,6 +5,14 @@ Windows 本地磁盘盘点与清理原型。按盘列出主要占用、可用空
 ## 使用
 
 ```powershell
+python -B .\src\disk_cleanup\dashboard.py --open
+```
+
+本地工作台启动后先读取固定磁盘容量。勾选磁盘并点「开始盘点」，查看主要目录、未核验范围和可搜索的清理前路径清单。点「一键清理」只处理清单中再次通过复核的 pip 缓存与用户临时文件。Squirrel 安装包需单独复核。候选凭证五分钟内有效且只能用一次，清理后可查看按盘汇总和逐文件回执。
+
+文件清单默认按逻辑大小从大到小排序，可切换为从小到大或按路径排序。回执还可以把未删除的文件排在前面。加 `--demo` 可体验模拟清理。服务只监听 `127.0.0.1`，可在启动终端用 Ctrl+C 退出。
+
+```powershell
 python -B .\src\disk_cleanup\disk_tool.py --tool disk_inventory
 python -B .\src\disk_cleanup\disk_tool.py --tool disk_inventory --drive C --drive D --drive E --drive F --seconds-per-drive 30 --json
 python -B .\src\disk_cleanup\disk_tool.py --tool disk_cleanup --preview --json
