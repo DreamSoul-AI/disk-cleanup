@@ -3,7 +3,7 @@
 const byId = id => document.getElementById(id);
 const state = { volumes: {}, report: null, result: null, plan: null, scanned: [], mode: "live",
   selected: new Set(), active: "", tab: "usage", fileSort: { preview: "largest", receipt: "largest" },
-  loading: true, scanning: false, cleaning: false };
+  loading: true, scanning: false, cleaning: false, pipView: false, previewingPip: false };
 const ruleNames = { http: "pip HTTP 缓存", "http-v2": "pip HTTP 缓存", wheels: "pip wheel 缓存", temp: "用户临时文件", squirrel: "Squirrel 安装残留", pip: "pip 缓存", local_temp: "用户临时目录" };
 const reasonNames = {
   skipped_access_denied: "拒绝访问", skipped_in_use: "文件占用", skipped_missing: "扫描时消失",
@@ -11,6 +11,7 @@ const reasonNames = {
   protected_unverified_updater: "更新器状态未核验", unverified: "复核未完成", failed: "检查失败",
   volume_read_error: "卷信息读取失败", volume_unavailable: "卷无法访问", inventory_incomplete: "目录盘点部分完成",
   preview_incomplete: "规则预览部分完成", discovery_unavailable: "规则路径未找到",
+  scan_budget_exhausted: "达到扫描时间上限",
   skipped_not_revalidated: "候选已变化或无法再次核验", skipped_multiple_links: "存在多条硬链接",
   pending_or_recreated: "删除结果未确认",
   protected_checksum_mismatch: "内容校验不一致",
@@ -70,20 +71,30 @@ async function request(path, options) {
 }
 
 function setControls() {
-  const busy = state.loading || state.scanning || state.cleaning;
+  const busy = state.loading || state.scanning || state.cleaning || state.previewingPip;
   const total = Object.keys(state.volumes).length;
   const selection = state.selected.size;
   byId("selection").textContent = total ? `已选 ${selection} / ${total} 个磁盘` : state.loading ? "等待发现磁盘" : "未发现固定盘";
   byId("refresh").disabled = busy;
+  byId("refresh").hidden = state.pipView;
+  byId("category-demo-link").hidden = state.mode !== "demo";
+  byId("pip-preview").hidden = state.mode === "demo";
+  byId("pip-preview").disabled = busy;
+  byId("pip-preview").textContent = state.previewingPip ? "正在预览 pip 缓存" : "只读预览 pip 缓存";
+  byId("back-to-disks").hidden = !state.pipView;
+  byId("back-to-disks").disabled = busy;
+  byId("pip-preview-panel").hidden = !state.pipView;
+  for (const panel of document.querySelectorAll(".overview, .disks-section, .details-grid")) panel.hidden = state.pipView;
+  byId("scan").hidden = state.pipView;
   byId("scan").disabled = busy || selection === 0;
   byId("scan").dataset.busy = String(state.scanning);
   byId("scan-label").textContent = state.scanning ? "正在盘点" : "开始盘点";
   const cleanup = byId("cleanup");
   const sameSelection = selection === state.scanned.length && state.scanned.every(drive => state.selected.has(drive));
   const canClean = Boolean(state.plan && Date.now() < state.plan.expires && sameSelection);
-  cleanup.hidden = !state.scanned.length;
+  cleanup.hidden = state.pipView || !state.scanned.length;
   cleanup.disabled = busy || !canClean;
-  cleanup.title = canClean ? "清理本轮识别的缓存和临时文件，按盘回报实测空间变化" : "请先盘点当前选中的磁盘";
+  cleanup.title = canClean ? "清理本轮识别的 pip 缓存，按盘回报实测空间变化" : "请先盘点当前选中的磁盘";
   byId("cleanup-label").textContent = state.cleaning ? "正在清理" : state.mode === "demo" ? "模拟一键清理" : "一键清理";
   byId("scan").className = canClean || state.cleaning ? "secondary" : "primary";
   byId("select-all").disabled = busy || !total;
@@ -177,14 +188,35 @@ function renderUsage(entries) {
   }
 }
 
-function renderFileList(files, receipt) {
+function renderEvidence(evidence, receipt) {
+  const names = { manifest: "读取了安装清单", cache_layout: "匹配缓存结构", metadata: "仅核对元数据" };
+  const panel = node("details", "file-evidence");
+  panel.append(node("summary", "", `${receipt ? "盘点时依据" : "判断依据"} · ${names[evidence.kind] || evidence.kind}`));
+  const source = node("p", "evidence-source");
+  source.append(node("strong", "", "来源 "), node("code", "", evidence.source));
+  if (Number.isInteger(evidence.line)) source.append(node("span", "", ` 第 ${evidence.line} 行`));
+  const facts = node("ul");
+  for (const fact of evidence.facts) facts.append(node("li", "", fact));
+  panel.append(source);
+  if (evidence.excerpt) panel.append(node("blockquote", "evidence-excerpt", evidence.excerpt));
+  panel.append(facts, node("p", "evidence-limit", evidence.limit));
+  return panel;
+}
+
+function renderFileList(files, sectionType) {
+  const receipt = sectionType === "receipt";
+  const manual = sectionType === "manual";
+  const readOnly = sectionType === "readonly";
+  const title = receipt ? "逐文件回执" : manual ? "待复核" : readOnly ? "识别到的缓存文件" : "清理前清单";
   const section = node("section", "file-list");
   const heading = node("div", "file-list-heading");
-  heading.append(node("h3", "", receipt ? "逐文件回执" : "清理前清单"),
+  heading.append(node("h3", "", title),
     node("span", "", `${count(files.length)} 个文件`));
   section.append(heading, node("p", "", receipt
     ? state.mode === "demo" ? "以下都是示例文件，模拟结果不会动到本机数据。" : "按路径记录删除、跳过和未确认的文件。"
-    : "一键清理只会复核这份清单中的文件。"));
+    : manual ? "这些文件留待单独复核，不纳入一键清理。"
+      : readOnly ? "展开「判断依据」可查看来源、证据和限制。"
+        : "一键清理只复核下面的 pip 缓存。展开「判断依据」可以查看来源和限制。"));
   if (!files.length) return section;
 
   const search = node("input", "file-search");
@@ -202,11 +234,11 @@ function renderFileList(files, receipt) {
     option.value = value;
     sort.append(option);
   }
-  const sortContext = receipt ? "receipt" : "preview";
-  sort.value = state.fileSort[sortContext];
+  const sortContext = sectionType;
+  sort.value = state.fileSort[sortContext] || "largest";
   toolbar.append(search, sortLabel);
   const rows = node("ul", "file-rows");
-  rows.setAttribute("aria-label", receipt ? "逐文件清理结果" : "清理前完整文件路径");
+  rows.setAttribute("aria-label", receipt ? "逐文件清理结果" : readOnly ? "缓存文件完整路径" : "清理前完整文件路径");
   const pager = node("div", "file-pager");
   const position = node("span", "", "");
   position.setAttribute("aria-live", "polite");
@@ -262,6 +294,7 @@ function renderFileList(files, receipt) {
         results.append(node("small", "", ruleNames[file.rule] || file.rule));
       }
       row.append(info, results);
+      if (file.evidence) row.append(renderEvidence(file.evidence, receipt));
       rows.append(row);
     }
     position.textContent = matched.length
@@ -281,14 +314,18 @@ function renderFileList(files, receipt) {
 function renderCandidates(row) {
   const list = byId("detail-rows");
   if (row.automatic_files) {
-    list.append(renderFileList(row.automatic_files, false));
+    list.append(renderFileList(row.automatic_files, "preview"));
   } else {
     list.append(node("p", "empty", "开始盘点后可查看一键清理的逐文件清单。"));
   }
+  if (row.review_files?.length) {
+    list.append(renderFileList(row.review_files, "manual"));
+    return;
+  }
   const manual = (row.cleanup_preview?.rule_locations || []).filter(
-    rule => rule.rule === "squirrel" && rule.candidate_logical_bytes > 0,
+    rule => ["temp", "squirrel"].includes(rule.rule) && rule.candidate_logical_bytes > 0,
   );
-  if (manual.length) list.append(node("h3", "manual-heading", "需单独复核"));
+  if (manual.length) list.append(node("h3", "manual-heading", "待复核"));
   for (const match of manual) {
     const item = node("div", "candidate-row");
     item.append(node("strong", "", ruleNames[match.rule] || match.rule),
@@ -305,7 +342,12 @@ function renderResult(drive) {
     return;
   }
   const simulated = state.mode === "demo";
-  pane.append(renderFileList(row.file_results || [], true));
+  const candidates = state.report?.volumes[drive]?.automatic_files || [];
+  const evidence = new Map(candidates.map(file => [file.path, file.evidence]));
+  const files = (row.file_results || []).map(file => ({
+    ...file, evidence: evidence.get(file.path) || file.evidence,
+  }));
+  pane.append(renderFileList(files, "receipt"));
   pane.append(node("h3", "manual-heading", "本盘统计"));
   const readings = [
     ["本轮待处理", `${count(row.planned_files)} 项`],
@@ -347,15 +389,17 @@ function renderCoverage(row) {
     line.append(node("span", "", name), node("strong", "", value));
     pane.append(line);
   }
-  if (problems.length) {
-    const issues = node("ul", "issue-list");
-    for (const issue of problems) {
-      const reasons = Object.entries(issue.reason_counts).map(([key, value]) => `${reasonNames[key] || key}（${value}）`);
-      const label = issue.path || ruleNames[issue.rule] || issue.rule || "卷";
-      issues.append(node("li", "", `${label} · ${reasons.join("、")}`));
-    }
-    pane.append(issues);
+  if (problems.length) pane.append(renderIssues(problems));
+}
+
+function renderIssues(problems) {
+  const issues = node("ul", "issue-list");
+  for (const issue of problems) {
+    const reasons = Object.entries(issue.reason_counts).map(([key, value]) => `${reasonNames[key] || key}（${value}）`);
+    const label = issue.path || ruleNames[issue.rule] || issue.rule || "卷";
+    issues.append(node("li", "", `${label} · ${reasons.join("、")}`));
   }
+  return issues;
 }
 
 function renderDetails() {
@@ -449,13 +493,53 @@ async function scan() {
       row => row.cleanup_summary?.unverified_locations.length,
     );
     const autoCount = plan ? Object.values(plan.targets).reduce((sum, target) => sum + target.files, 0) : 0;
-    const scope = autoCount ? `「清理前清单」列出了本轮可进入复核的 ${count(autoCount)} 个文件。`
-      : "本轮没有可一键处理的缓存或临时文件。";
-    notice((incomplete ? "已保留部分盘点结果。" : "本次盘点完成。") + scope, incomplete ? "error" : "info");
+    const reviewCount = Object.values(state.report.volumes).reduce((sum, row) => sum + (row.review_files?.length || 0), 0);
+    const scope = autoCount ? `本轮有 ${count(autoCount)} 个 pip 缓存文件可进入清理复核。`
+      : "本轮没有可一键处理的 pip 缓存。";
+    const reviewNotice = reviewCount ? `另有 ${count(reviewCount)} 个文件待单独复核。` : "";
+    notice((incomplete ? "已保留部分盘点结果。" : "本次盘点完成。") + scope + reviewNotice, incomplete ? "error" : "info");
   } catch (error) {
     notice(error.message, "error");
   } finally {
     state.scanning = false;
+    setControls();
+  }
+}
+
+async function previewPip() {
+  const caption = byId("pip-preview-caption");
+  const results = byId("pip-preview-results");
+  state.pipView = true;
+  state.previewingPip = true;
+  state.plan = null;
+  state.scanned = [];
+  setControls();
+  notice();
+  caption.textContent = "正在检查本机 pip 报告的缓存目录。";
+  results.replaceChildren();
+  try {
+    const report = await request("/api/pip-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    caption.textContent = report.cache_root || "来源目录无法确认";
+    if (report.status === "unavailable") {
+      notice(report.message || "无法预览此 pip 缓存目录。", "error");
+    } else {
+      const coverage = report.status === "partial" ? "部分覆盖，未核验体积未知。" : "已完成 pip 缓存预览。";
+      notice(`${coverage} 已识别逻辑大小 ${size(report.candidate_logical_bytes)}。本次未执行清理。`,
+        report.status === "partial" ? "error" : "info");
+      results.append(renderFileList(report.files, "readonly"));
+    }
+    if (report.unverified_locations.length) {
+      results.append(node("h3", "manual-heading", "未核验范围"), renderIssues(report.unverified_locations));
+    }
+  } catch (error) {
+    caption.textContent = "预览未完成";
+    notice(error.message, "error");
+  } finally {
+    state.previewingPip = false;
     setControls();
   }
 }
@@ -466,7 +550,7 @@ async function cleanup() {
   state.plan = null;
   state.cleaning = true;
   setControls();
-  notice(state.mode === "demo" ? "正在生成模拟清理回执。" : "正在复核并清理本轮选定的缓存与临时文件。");
+  notice(state.mode === "demo" ? "正在生成模拟清理回执。" : "正在复核并清理本轮选定的 pip 缓存。");
   try {
     state.result = await request("/api/cleanup", {
       method: "POST",
@@ -494,18 +578,26 @@ async function cleanup() {
   }
 }
 
-byId("scan").addEventListener("click", scan);
-byId("cleanup").addEventListener("click", cleanup);
-byId("refresh").addEventListener("click", () => refresh());
-byId("select-all").addEventListener("click", () => {
-  const drives = Object.keys(state.volumes);
-  state.selected = new Set(state.selected.size === drives.length ? [] : drives);
-  setControls();
-});
-for (const tab of ["usage", "candidates", "result"]) {
-  byId("tab-" + tab).addEventListener("click", () => {
-    state.tab = tab;
-    renderDetails();
+if (byId("scan")) {
+  byId("scan").addEventListener("click", scan);
+  byId("pip-preview").addEventListener("click", previewPip);
+  byId("back-to-disks").addEventListener("click", () => {
+    state.pipView = false;
+    notice();
+    setControls();
   });
+  byId("cleanup").addEventListener("click", cleanup);
+  byId("refresh").addEventListener("click", () => refresh());
+  byId("select-all").addEventListener("click", () => {
+    const drives = Object.keys(state.volumes);
+    state.selected = new Set(state.selected.size === drives.length ? [] : drives);
+    setControls();
+  });
+  for (const tab of ["usage", "candidates", "result"]) {
+    byId("tab-" + tab).addEventListener("click", () => {
+      state.tab = tab;
+      renderDetails();
+    });
+  }
+  refresh(true);
 }
-refresh(true);

@@ -4,7 +4,7 @@ from collections import Counter
 from contextlib import ExitStack, contextmanager
 import ctypes
 from ctypes import wintypes
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha1
 import os
 from pathlib import Path
@@ -60,10 +60,19 @@ class FileSnapshot:
 
 
 @dataclass(frozen=True)
+class PackageManifestRecord:
+    size: int
+    sha1: str
+    line_number: int
+    excerpt: str
+
+
+@dataclass(frozen=True)
 class CandidateFile:
     path: Path
     identity: FileSnapshot
     expected_sha1: str | None = None
+    manifest: PackageManifestRecord | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -253,6 +262,10 @@ def remove_group(files: tuple[CandidateFile, ...], *,
     return dict(stats), removed_bytes
 
 
+def is_fixed_volume(root: Path) -> bool:
+    return kernel.GetDriveTypeW(str(root)) == DRIVE_FIXED
+
+
 def fixed_volumes() -> dict[str, Path]:
     mask = kernel.GetLogicalDrives()
     if mask == 0:
@@ -260,7 +273,7 @@ def fixed_volumes() -> dict[str, Path]:
     volumes = {}
     for index, drive in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
         root = Path(f"{drive}:\\")
-        if mask & (1 << index) and kernel.GetDriveTypeW(str(root)) == DRIVE_FIXED:
+        if mask & (1 << index) and is_fixed_volume(root):
             volumes[drive] = root
     return volumes
 
@@ -305,13 +318,19 @@ def rules_for(volume: Path, local_data: Path | None, pip_cache: Path | None) -> 
     return rules
 
 
-def top_files(directory: Path, stats: Counter, *, recursive: bool = False):
+def top_files(directory: Path, stats: Counter, *, recursive: bool = False, deadline: float | None = None):
     pending = [directory]
     while pending:
+        if deadline is not None and time.monotonic() >= deadline:
+            stats["scan_budget_exhausted"] += 1
+            return
         parent = pending.pop()
         try:
             with pinned_directories(parent), os.scandir(parent) as entries:
                 for entry in entries:
+                    if deadline is not None and time.monotonic() >= deadline:
+                        stats["scan_budget_exhausted"] += 1
+                        return
                     try:
                         metadata = entry.stat(follow_symlinks=False)
                     except OSError as error:
@@ -332,7 +351,7 @@ def top_files(directory: Path, stats: Counter, *, recursive: bool = False):
             stats[status_for(error)] += 1
 
 
-def squirrel_packages(directory: Path, cutoff: int) -> dict[str, tuple[int, str]]:
+def squirrel_packages(directory: Path, cutoff: int) -> dict[str, PackageManifestRecord]:
     with pinned_directories(directory), \
             open_file(directory / "SquirrelSetup.log", READ_ATTRIBUTES, SHARE_READ) as log, \
             open_file(directory / "RELEASES", GENERIC_READ, SHARE_READ) as manifest:
@@ -345,23 +364,26 @@ def squirrel_packages(directory: Path, cutoff: int) -> dict[str, tuple[int, str]
         if count.value > 65_536:
             raise ValueError("Squirrel 清单超出读取范围")
         content = buffer[:count.value]
-    sizes = {}
-    for line in content.decode("utf-8-sig").splitlines():
-        match = RELEASE.fullmatch(line.strip())
+    packages = {}
+    for number, line in enumerate(content.decode("utf-8-sig").splitlines(), start=1):
+        entry = line.strip()
+        match = RELEASE.fullmatch(entry)
         if match and PACKAGE.fullmatch(match[1]):
-            digest = line.split(maxsplit=1)[0].lower()
-            sizes[match[1].casefold()] = (int(match[2]), digest)
-    return sizes
+            excerpt = entry if len(entry) <= 360 else entry[:359] + "…"
+            packages[match[1].casefold()] = PackageManifestRecord(
+                int(match[2]), entry[:40].lower(), number, excerpt,
+            )
+    return packages
 
 
-def candidate_paths(rule: Rule, cutoff: int, stats: Counter):
+def candidate_paths(rule: Rule, cutoff: int, stats: Counter, *, deadline: float | None = None):
     name = rule.name
     declared = squirrel_packages(rule.directory, cutoff) if name == "squirrel" else {}
     if name == "squirrel" and not declared:
         stats["protected_unverified_updater"] += 1
         return
 
-    for path, metadata in top_files(rule.directory, stats, recursive=name in ("http", "http-v2", "wheels")):
+    for path, metadata in top_files(rule.directory, stats, recursive=name in ("http", "http-v2", "wheels"), deadline=deadline):
         if name in ("http", "http-v2"):
             key = path.name
             if name == "http-v2" and key.endswith(".body"):
@@ -377,20 +399,21 @@ def candidate_paths(rule: Rule, cutoff: int, stats: Counter):
             yield (path,), None, metadata
         elif name == "squirrel":
             package = declared.get(path.name.casefold())
-            if package is not None and package[0] == metadata.st_size:
-                yield (path,), package[1], metadata
+            if package is not None and package.size == metadata.st_size:
+                yield (path,), package, metadata
 
 
-def find_candidates(rule: Rule, cutoff: int, stats: Counter):
+def find_candidates(rule: Rule, cutoff: int, stats: Counter, *, deadline: float | None = None):
     cutoff_ns = (cutoff - FILETIME_EPOCH * 10_000_000) * 100
     try:
-        for paths, digest, metadata in candidate_paths(rule, cutoff, stats):
+        for paths, manifest, metadata in candidate_paths(rule, cutoff, stats, deadline=deadline):
             created = getattr(metadata, "st_birthtime_ns", metadata.st_ctime_ns)
             if max(metadata.st_mtime_ns, created) > cutoff_ns:
                 stats["protected_recent"] += len(paths)
                 continue
             try:
-                files = tuple(CandidateFile(path, snapshot(path), digest) for path in paths)
+                digest = manifest.sha1 if manifest is not None else None
+                files = tuple(CandidateFile(path, snapshot(path), digest, manifest) for path in paths)
             except OSError as error:
                 stats[status_for(error)] += len(paths)
                 continue

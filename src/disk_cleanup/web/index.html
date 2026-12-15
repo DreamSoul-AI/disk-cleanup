@@ -19,12 +19,19 @@
     <div class="heading">
       <div><h1>磁盘概览</h1><p>查看空间去向，预览所选磁盘的清理候选。</p></div>
       <div class="actions">
+        <a class="secondary page-link" id="category-demo-link" href="/category-demo" hidden>磁盘清理演示</a>
+        <button class="secondary" id="back-to-disks" type="button" hidden>返回磁盘概览</button>
         <button class="secondary" id="refresh" type="button"><span aria-hidden="true">↻</span> 刷新容量</button>
+        <button class="secondary" id="pip-preview" type="button" hidden disabled>只读预览 pip 缓存</button>
         <button class="primary" id="scan" type="button" disabled><span class="scan-icon" aria-hidden="true"></span><span id="scan-label">开始盘点</span></button>
         <button class="primary" id="cleanup" type="button" hidden disabled><span class="clean-icon" aria-hidden="true">✓</span><span id="cleanup-label">一键清理</span></button>
       </div>
     </div>
     <div id="notice" class="notice" aria-live="polite" hidden></div>
+    <section class="panel" id="pip-preview-panel" aria-labelledby="pip-preview-title" hidden>
+      <div class="panel-heading"><div><h2 id="pip-preview-title">pip 缓存只读预览</h2><p id="pip-preview-caption"></p></div></div>
+      <div id="pip-preview-results"></div>
+    </section>
     <section class="overview" aria-label="磁盘空间汇总">
       <div class="overview-space">
         <span class="hero-label">可用空间</span>

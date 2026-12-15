@@ -265,37 +265,111 @@
         "path": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2\\1\\4\\8\\c\\2\\148c2b15dee484a766e7ec074e635b71f7128099490b811f1b7bae61",
         "rule": "http-v2",
         "logical_bytes": 512,
-        "status": "removed"
+        "status": "skipped_in_use",
+        "evidence": {
+          "kind": "cache_layout",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2",
+          "facts": [
+            "示例路径匹配 pip HTTP 缓存键，并有对应的缓存元数据与内容文件。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取缓存内容，重建仍依赖下载来源可用。"
+        }
       },
       {
         "path": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2\\1\\4\\8\\c\\2\\148c2b15dee484a766e7ec074e635b71f7128099490b811f1b7bae61.body",
         "rule": "http-v2",
         "logical_bytes": 155189248,
-        "status": "removed"
+        "status": "skipped_in_use",
+        "evidence": {
+          "kind": "cache_layout",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2",
+          "facts": [
+            "示例路径匹配 pip HTTP 缓存键，并有对应的缓存元数据与内容文件。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取缓存内容，重建仍依赖下载来源可用。"
+        }
       },
       {
         "path": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2\\8\\7\\7\\8\\c\\8778ce0eea77e71f16b13ad10a8efec0c3d73c5f95893bfbc6a73e4c",
         "rule": "http-v2",
         "logical_bytes": 512,
-        "status": "removed"
+        "status": "removed",
+        "evidence": {
+          "kind": "cache_layout",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2",
+          "facts": [
+            "示例路径匹配 pip HTTP 缓存键，并有对应的缓存元数据与内容文件。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取缓存内容，重建仍依赖下载来源可用。"
+        }
       },
       {
         "path": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2\\8\\7\\7\\8\\c\\8778ce0eea77e71f16b13ad10a8efec0c3d73c5f95893bfbc6a73e4c.body",
         "rule": "http-v2",
         "logical_bytes": 639631360,
-        "status": "removed"
-      },
+        "status": "removed",
+        "evidence": {
+          "kind": "cache_layout",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2",
+          "facts": [
+            "示例路径匹配 pip HTTP 缓存键，并有对应的缓存元数据与内容文件。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取缓存内容，重建仍依赖下载来源可用。"
+        }
+      }
+    ]
+  },
+  "review_examples": {
+    "E": [
+      {
+        "path": "E:\\SquirrelTemp\\ExampleTool-1.2.0-full.nupkg",
+        "rule": "squirrel",
+        "logical_bytes": 278921216,
+        "evidence": {
+          "kind": "manifest",
+          "source": "E:\\SquirrelTemp\\RELEASES",
+          "facts": [
+            "示例清单记录 ExampleTool-1.2.0-full.nupkg，大小为 278,921,216 字节。",
+            "示例清单中的 SHA-1：facf3866a1255850848dd8fc24e291105f9625a7"
+          ],
+          "limit": "此次只展示示例清单的字段。没有验证安装包内容或更新器状态。",
+          "line": 1,
+          "excerpt": "SHA-1：facf3866a1255850848dd8fc24e291105f9625a7 ExampleTool-1.2.0-full.nupkg 278921216"
+        }
+      }
+    ],
+    "C": [
       {
         "path": "C:\\Users\\LocalUser\\AppData\\Local\\Temp\\background-export.tmp",
         "rule": "temp",
         "logical_bytes": 11534336,
-        "status": "skipped_in_use"
+        "evidence": {
+          "kind": "metadata",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\Temp",
+          "facts": [
+            "示例文件位于用户 Temp 顶层，扩展名为 .tmp。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取正文，无法确认应用是否还能重建该文件。"
+        }
       },
       {
         "path": "C:\\Users\\LocalUser\\AppData\\Local\\Temp\\setup-session-old.tmp",
         "rule": "temp",
         "logical_bytes": 25165824,
-        "status": "removed"
+        "evidence": {
+          "kind": "metadata",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\Temp",
+          "facts": [
+            "示例文件位于用户 Temp 顶层，扩展名为 .tmp。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取正文，无法确认应用是否还能重建该文件。"
+        }
       }
     ]
   }
