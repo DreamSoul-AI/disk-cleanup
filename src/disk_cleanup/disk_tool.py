@@ -4,6 +4,7 @@ import argparse
 from collections import Counter, defaultdict, deque
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field
+from io import TextIOWrapper
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,10 @@ import stat
 import subprocess
 import sys
 import time
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = "disk_cleanup"
 
 
 GIB = 1024**3
@@ -31,6 +36,7 @@ UNVERIFIED_REASONS = {
     "volume_unavailable": "卷无法访问",
     "inventory_incomplete": "目录盘点部分完成",
     "preview_incomplete": "规则预览部分完成",
+    "scan_budget_exhausted": "达到扫描时间上限",
     "discovery_unavailable": "规则路径未找到",
 }
 
@@ -124,7 +130,7 @@ def disk_entries(root: Path) -> dict:
 
 def inventory_volume(root: Path, seconds: int, limit: int) -> dict:
     """Rank observed top-level entries without following reparse points."""
-    from windows_cleanup import SHARE_READ_WRITE, pinned_directories
+    from .windows_cleanup import SHARE_READ_WRITE, pinned_directories
 
     deadline = time.monotonic() + seconds
     cutoff = time.time_ns() - 14 * 86400 * 10**9
@@ -300,8 +306,19 @@ def format_size(size: int) -> str:
     return f"{size} B"
 
 
+def supported_pip_cache() -> Path:
+    from .windows_cleanup import local_absolute
+
+    if not pip_output("--version").startswith("pip 25.3 "):
+        raise ValueError("当前 pip 版本尚未验证缓存格式")
+    candidate = pip_cache_location()
+    if not local_absolute(candidate) or candidate == Path(candidate.anchor) or ".." in candidate.parts:
+        raise ValueError("pip 缓存路径超出支持范围")
+    return candidate
+
+
 def discover_rule_inputs(volumes: dict[str, Path]) -> tuple[Path | None, Path | None, dict]:
-    from windows_cleanup import local_absolute, local_appdata
+    from .windows_cleanup import local_absolute, local_appdata
 
     discovery_errors = {}
     local_data = pip_cache = None
@@ -313,11 +330,7 @@ def discover_rule_inputs(volumes: dict[str, Path]) -> tuple[Path | None, Path | 
     except (OSError, ValueError) as error:
         discovery_errors["local_temp"] = str(error)
     try:
-        if not pip_output("--version").startswith("pip 25.3 "):
-            raise ValueError("当前 pip 版本尚未验证缓存格式")
-        candidate = pip_cache_location()
-        if not local_absolute(candidate) or candidate == Path(candidate.anchor) or ".." in candidate.parts:
-            raise ValueError("pip 缓存路径超出支持范围")
+        candidate = supported_pip_cache()
         if candidate.drive[0].upper() not in volumes:
             raise ValueError("pip 缓存位于未纳入范围的卷")
         pip_cache = candidate
@@ -326,8 +339,9 @@ def discover_rule_inputs(volumes: dict[str, Path]) -> tuple[Path | None, Path | 
     return local_data, pip_cache, discovery_errors
 
 
-def inventory_report(volumes: dict[str, Path], requested: list[str] | None, seconds: int, limit: int) -> dict:
-    from windows_cleanup import clean_volumes
+def inventory_report(volumes: dict[str, Path], requested: list[str] | None, seconds: int, limit: int,
+                     *, capture: dict | None = None) -> dict:
+    from .windows_cleanup import clean_volumes
 
     selected = dict.fromkeys(requested or volumes)
     results = {}
@@ -340,7 +354,8 @@ def inventory_report(volumes: dict[str, Path], requested: list[str] | None, seco
     errors = {}
     if present:
         local_data, pip_cache, errors = discover_rule_inputs(volumes)
-        previews = clean_volumes(present, local_data, pip_cache, execute=False)["volumes"]
+        preview_options = {"capture": capture} if capture is not None else {}
+        previews = clean_volumes(present, local_data, pip_cache, execute=False, **preview_options)["volumes"]
         for label, preview in previews.items():
             results[label]["cleanup_preview"] = preview
     for row in results.values():
@@ -484,7 +499,7 @@ def cleanup_command(argv: list[str]) -> int:
         limit = 8 if args.limit is None else args.limit
         if not 1 <= seconds <= 300 or limit < 1:
             parser.error("--seconds-per-drive 必须为 1 到 300，--limit 必须为正整数")
-        from windows_cleanup import fixed_volumes
+        from .windows_cleanup import fixed_volumes
 
         try:
             volumes = fixed_volumes()
@@ -502,7 +517,7 @@ def cleanup_command(argv: list[str]) -> int:
     if not (args.confirm or args.preview):
         parser.error("执行使用 --confirm，查看候选使用 --preview")
 
-    from windows_cleanup import clean_volumes, cleanup_lock, fixed_volumes
+    from .windows_cleanup import clean_volumes, cleanup_lock, fixed_volumes
 
     try:
         with cleanup_lock() if args.confirm else nullcontext():
@@ -539,8 +554,17 @@ def cleanup_command(argv: list[str]) -> int:
     return 1 if partial else 0
 
 
+def configure_cli_output() -> None:
+    # Windows uses a legacy code page for redirected output unless UTF-8 is selected.
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
+    if argv is None:
+        configure_cli_output()
+        argv = sys.argv[1:]
     if argv and argv[0] in ("--tool", "--tool-info"):
         return cleanup_command(argv)
     parser = argparse.ArgumentParser(description="Windows 磁盘占用排序和应用缓存预览")
@@ -600,6 +624,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())

@@ -8,9 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "disk_cleanup"))
-
-import disk_tool
+from disk_cleanup import disk_tool
 
 
 IS_WINDOWS = sys.platform == "win32"
@@ -65,7 +63,7 @@ def preview_row(*, status="complete", skipped=0, candidate_bytes=CANDIDATE_BYTES
 
 
 def invoke_inventory(inventory, preview, discovery_errors=None, *, drives=()):
-    import windows_cleanup
+    from disk_cleanup import windows_cleanup
 
     output = io.StringIO()
     args = ["--tool", "disk_inventory", "--json"]

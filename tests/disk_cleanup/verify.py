@@ -16,10 +16,11 @@ import tempfile
 import time
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "disk_cleanup"))
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-import disk_tool
-import windows_cleanup as cleanup
+from disk_cleanup import disk_tool
+from disk_cleanup import windows_cleanup as cleanup
 
 
 MIB = 1024**2

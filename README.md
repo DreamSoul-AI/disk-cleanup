@@ -2,12 +2,37 @@
 
 Windows 本地磁盘盘点与清理原型。按盘列出主要占用、可用空间和清理候选。当前通过 Python 3.13 在 Windows x64 验证，直接运行源码即可。
 
+Agent 的清理分级和执行流程见 [磁盘清理 Skill](skills/disk-cleanup/SKILL.md)。
+
 ## 使用
 
+在 Windows 上用 Python 3.10 或更新版本安装并启动工作台。磁盘清理工具只使用 Python 标准库。
+
 ```powershell
-python -B .\src\disk_cleanup\disk_tool.py --tool disk_inventory
-python -B .\src\disk_cleanup\disk_tool.py --tool disk_inventory --drive C --drive D --drive E --drive F --seconds-per-drive 30 --json
-python -B .\src\disk_cleanup\disk_tool.py --tool disk_cleanup --preview --json
+python -m pip install .
+disk-cleanup-dashboard --open
+```
+
+在仓库中可以直接运行源码。
+
+```powershell
+python -B .\src\disk_cleanup\dashboard.py --open
+```
+
+本地工作台启动后先读取固定磁盘容量。勾选磁盘并点「开始盘点」，查看主要目录、未核验范围和可搜索的清理前路径清单。点「一键清理」只处理清单中再次通过复核的 pip 缓存。仅靠路径、后缀和时间识别的用户临时文件，以及 Squirrel 安装包，均列入「待复核」。候选凭证五分钟内有效且只能用一次，清理后可查看按盘汇总和逐文件回执。
+
+文件清单默认按逻辑大小从大到小排序，可切换为从小到大或按路径排序。回执还可以把未删除的文件排在前面。加 `--demo` 可体验模拟清理。服务只监听 `127.0.0.1`，可在启动终端用 Ctrl+C 退出。
+
+演示模式提供「磁盘清理演示」。点击页面上方的「扫描」即检查全部演示范围，结果先按应用缓存、临时文件与安装残留、大文件、个人与账号数据分组，再显示来源应用及预计释放量。展开应用可查看清理项，样本中可重建的缓存默认勾选。同一个按钮原位变成「模拟一键清理」，回执沿用同样的分组。
+
+盘点后可展开单个候选的「判断依据」。页面区分文件元数据、缓存结构和已读的安装清单内容，并显示来源路径及待核验项。Squirrel 候选会引用 `RELEASES` 中对应的行号和片段。盘点本身不验证安装包内容，也不读取普通文件正文。
+
+只想检查 pip 时，点「只读预览 pip 缓存」。工作台只检查当前 pip 25.3 报告的本机固定盘缓存目录，按原有规则匹配 `http`、`http-v2` 和 `wheels`。逐文件展示判断依据，读取受限、跳过重解析点或达到扫描时间上限时列出未核验范围。这个入口不接受用户指定路径，不会启动按盘盘点，也不生成清理凭证。
+
+```powershell
+disk-cleanup --tool disk_inventory
+disk-cleanup --tool disk_inventory --drive C --drive D --drive E --drive F --seconds-per-drive 30 --json
+disk-cleanup --tool disk_cleanup --preview --json
 ```
 
 盘点默认检查所有固定盘，每盘目录扫描默认 10 秒。盘点按已读到的文件逻辑大小排列顶层目录和文件，跳过重解析点，同一盘内的硬链接只统计一次。扫描超时或遇到读取错误时保留结果，状态为 `partial`，退出码为 1。规则候选按逻辑大小单独估算，实测释放量以执行回执为准。
@@ -18,9 +43,13 @@ python -B .\src\disk_cleanup\disk_tool.py --tool disk_cleanup --preview --json
 
 ## 开发验证
 
+运行项目测试，或在 Windows 上用独立的样本目录复现清理流程。
+
 ```powershell
+python -m pip install -e ".[dev]"
+python -m pytest
 New-Item -ItemType Directory -Path .tmp/disk-cleanup -Force
 python -B .\tests\disk_cleanup\verify.py .tmp/disk-cleanup
 ```
 
-验证只在新建的四组测试目录里删除样本，包含占用文件、硬链接和目录联接。真实盘点使用只读入口。旧的 `rank <快照>`、`scan <目录>` 和 `pip-preview` 入口继续提供。仓库由 [RPipe 模板](https://github.com/DreamSoul-AI/RPipe) 生成，旧模板使用说明见 [RPipe 文档](https://github.com/DreamSoul-AI/RPipe/blob/main/README.md)。
+验证只在新建的四组测试目录里删除样本，包含占用文件、硬链接和目录联接。真实盘点使用只读入口。`rank <快照>`、`scan <目录>` 和 `pip-preview` 可用 `disk-cleanup` 或原来的 `python -B .\src\disk_cleanup\disk_tool.py` 调用。源码、测试和打包入口见[研发文档导航](docs/README.md)。

@@ -1,20 +1,60 @@
-# 研发文档导航
+# 磁盘清理研发文档
 
-研发流水线模板与两柱结构宿主。源码职责、固定依赖和 Study 执行入口从项目文档取得。
+[使用与开发验证](../README.md) · [仓库约定](../REPO.md)
 
-| 任务 | 入口 |
+| 工作内容 | 入口 |
 | --- | --- |
-| 项目说明与使用 | [README.md](../README.md) |
-| 仓库专用工作约定 | [REPO.md](../REPO.md) |
-| 使用指南 | [使用指南 Usage Guide 研究流水线.md](<使用指南 Usage Guide 研究流水线.md>) |
-| 开发记录 | [开发记录 Development Record](<开发记录 Development Record/>) |
-| 运行记录 | [运行记录 Run Record](<运行记录 Run Record/>) |
-| 经验归档 | [CI按影响检查与证据复用（历史原文）](https://github.com/DreamSoul-AI/RPipe/blob/18809718388ed76f22ae40788ddd4dc74fb2bf80/docs/%E7%BB%8F%E9%AA%8C%20Learnings/workspace.md) |
-| 调研与证据 | [调研与证据](<调研 Search/README.md>) |
-| 设计与合同 | [设计与合同](<设计 Design/README.md>) |
-| 计划与缺陷 | [计划与缺陷](<计划 Plans/README.md>) |
-| 开发与验证 | [开发与验证](<开发 Development/README.md>) |
+| 通用调研 | [当前方案依据](#research) |
+| 代码架构设计 | [职责与流程](#architecture) |
+| 代码结构设计 | [源码与验证入口](#modules) |
+| 开发计划 | [交付与待验证](#plan) |
+| 缺陷记录 | [当前限制与缺陷入口](#issues) |
+| 开发记录 | [独立打包与 CI](#development) |
+| 运行记录 | [运行命令与回执](#runs) |
 
-现行设计与计划从对应入口维护。历史开发、运行证据和研究素材按原有记录定位，保留实际日期、版本及证据来源。
+<a id="research"></a>
+## 当前方案依据
 
-此前经验从[固定历史归档](https://github.com/DreamSoul-AI/RPipe/blob/2241cb0f0020160cbdf96a7d761da72c1693ba3d/docs/%E7%BB%8F%E9%AA%8C%20Learnings/Experience.md)追溯，不作为当前待跟进队列。
+磁盘占用盘点使用文件逻辑大小，清理发生后的卷空闲空间变化单独测量。当前 Windows 规则结合缓存布局、文件创建与修改时间、硬链接数量及应用清单判断。只凭临时目录路径、扩展名和时间识别的文件留待单独复核。识别逻辑及受保护条件以[规则实现](../src/disk_cleanup/windows_cleanup.py)为准。
+
+[磁盘清理通用调研](<调研 Search/通用调研 General Search/磁盘清理 通用调研.md>) 记录 360 的应用清理界面和本机组件静态拆解，比较 GitHub 上的应用规则、保护策略和 Agent Skill，并给出工作台按应用展示的方案。
+
+<a id="architecture"></a>
+## 职责与流程
+
+工作台和命令行发起盘点与规则预览。Windows 层提供目录边界检查、文件身份复核和清理执行。工作台的 pip 只读预览限定在 pip 自报的受支持缓存目录中，提供逐文件依据和未核验原因。执行入口独立校验适用范围与清理凭证。
+
+磁盘清理演示由页面上方的同一个按钮依次完成扫描和清理。扫描结果和回执先按数据用途分组，再显示来源应用和清理项。选中状态由各项合成规则决定。清理操作用演示凭证锁定选中样本并复检身份。覆盖不足可单独展开查看，接口保留逐盘回执，真实执行入口使用自己的凭证。
+
+<a id="modules"></a>
+## 源码与验证入口
+
+| 职责 | 入口 |
+| --- | --- |
+| 命令行、目录统计与规则摘要 | [disk_tool.py](../src/disk_cleanup/disk_tool.py) |
+| Windows 原生访问、候选匹配与执行 | [windows_cleanup.py](../src/disk_cleanup/windows_cleanup.py) |
+| 本地工作台、只读接口与演示数据 | [dashboard.py](../src/disk_cleanup/dashboard.py)、[web](../src/disk_cleanup/web/) |
+| 应用清理演示与隔离样本 | [category_demo.py](../src/disk_cleanup/category_demo.py)、[应用清理演示页面](../src/disk_cleanup/web/category-demo.html) |
+| 独立包、命令与资源清单 | [pyproject.toml](../pyproject.toml) |
+| 盘点、工作台接口与隔离执行测试 | [项目测试](../tests/disk_cleanup/) |
+| 安装后命令与资源检查 | [package_smoke.py](../tests/package_smoke.py) |
+
+<a id="plan"></a>
+## 交付与待验证
+
+Windows 是本机扫描与清理的首个目标。Ubuntu 路径覆盖演示和安装验证。macOS 原生规则及验证留待后续迭代。仓库分支、验证流程和交付范围见[仓库约定](../REPO.md)。
+
+<a id="issues"></a>
+## 当前限制与缺陷入口
+
+目录受限、变化或到达遍历预算时，按部分覆盖或不可用报告。候选逻辑大小和实测释放空间分别呈现。缺陷可在[项目 Issues](https://github.com/DreamSoul-AI/disk-cleanup/issues)登记，附运行模式、规则和脱敏回执。
+
+<a id="development"></a>
+## 独立打包与 CI
+
+发行包名为 disk-cleanup，入口为 disk-cleanup 和 disk-cleanup-dashboard。从源码直接运行的原有路径继续可用。测试和安装检查使用 Disk Cleanup 自己的代码、样本和页面资源。原始模板的历史可由 Git 初始提交 f49503a 查阅。
+
+<a id="runs"></a>
+## 运行命令与回执
+
+本地测试和隔离执行命令见[开发验证](../README.md#开发验证)。GitHub Actions 运行[单元与集成测试](../.github/workflows/unit-tests.yml)，分别进行 [wheel 与源码包安装验证](../.github/workflows/package-check.yml)。真实盘点与本地验证的详细回执保存在本机的忽略目录 .tmp/disk-cleanup/。
