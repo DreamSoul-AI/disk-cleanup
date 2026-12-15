@@ -19,7 +19,14 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     __package__ = "disk_cleanup"
 
-from .disk_tool import PIP_ROOTS, UNVERIFIED_REASONS, discover_rule_inputs, inventory_report, supported_pip_cache
+from .disk_tool import (
+    PIP_ROOTS,
+    UNVERIFIED_REASONS,
+    configure_cli_output,
+    discover_rule_inputs,
+    inventory_report,
+    supported_pip_cache,
+)
 from .category_demo import CategoryDemo, DemoRequestError
 
 
@@ -412,6 +419,7 @@ def create_server(port: int, demo: bool) -> ThreadingHTTPServer:
 
 
 def main() -> None:
+    configure_cli_output()
     parser = argparse.ArgumentParser(description="磁盘清理本地工作台")
     parser.add_argument("--port", type=int, default=14801)
     parser.add_argument("--demo", action="store_true", help="仅使用内置示例数据")

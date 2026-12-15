@@ -4,6 +4,7 @@ import argparse
 from collections import Counter, defaultdict, deque
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field
+from io import TextIOWrapper
 import json
 import os
 from pathlib import Path
@@ -553,8 +554,17 @@ def cleanup_command(argv: list[str]) -> int:
     return 1 if partial else 0
 
 
+def configure_cli_output() -> None:
+    # Windows uses a legacy code page for redirected output unless UTF-8 is selected.
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
+    if argv is None:
+        configure_cli_output()
+        argv = sys.argv[1:]
     if argv and argv[0] in ("--tool", "--tool-info"):
         return cleanup_command(argv)
     parser = argparse.ArgumentParser(description="Windows 磁盘占用排序和应用缓存预览")
@@ -614,6 +624,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())
