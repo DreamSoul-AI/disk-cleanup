@@ -6,7 +6,7 @@ from http.client import HTTPConnection
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import sys
 from threading import Thread
 from types import SimpleNamespace
@@ -382,7 +382,7 @@ def test_demo_evidence_can_be_reviewed_without_a_cleanup_plan():
     installer, = report["volumes"]["E"]["review_files"]
     assert report["cleanup_plan"] is None
     assert installer["evidence"]["line"] > 0
-    assert Path(installer["path"]).name in installer["evidence"]["excerpt"]
+    assert PureWindowsPath(installer["path"]).name in installer["evidence"]["excerpt"]
     temp_only = dashboard.project_sample(sample, ["C"])
     assert dashboard.cleanup_preview(temp_only, {}, examples={"C": review_examples["C"]}) is None
     assert temp_only["volumes"]["C"]["automatic_files"] == []
