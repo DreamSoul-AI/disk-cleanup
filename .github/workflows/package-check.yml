@@ -57,13 +57,17 @@ jobs:
   build-package:
     needs: plan
     if: needs.plan.outputs.package == 'true'
-    name: Build package (${{ matrix.os }})
+    name: Build package (${{ matrix.os }}, ${{ matrix.artifact }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        # Keep only one dependency environment on each runner.
+        artifact: [wheel, sdist]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      PIP_NO_CACHE_DIR: "1"
 
     steps:
       - name: Checkout repository
@@ -75,7 +79,6 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.10"
-          cache: pip
 
       - name: Prepare evidence directory
         shell: bash
@@ -92,6 +95,7 @@ jobs:
         run: python -m build 2>&1 | tee "$RPIPE_PACKAGE_EVIDENCE_ROOT/build.log"
 
       - name: Verify installed wheel CLI and CPU workflow
+        if: matrix.artifact == 'wheel'
         shell: bash
         run: |
           python -m venv .tmp/wheel-env
@@ -105,6 +109,7 @@ jobs:
           "$package_python" tests/package_smoke.py --artifact dist/*.whl --workspace "$RUNNER_TEMP/rpipe-wheel-smoke" 2>&1 | tee "$RPIPE_PACKAGE_EVIDENCE_ROOT/wheel-smoke.log"
 
       - name: Verify source distribution installation and CLI
+        if: matrix.artifact == 'sdist'
         shell: bash
         run: |
           python -m venv .tmp/sdist-env
@@ -122,7 +127,7 @@ jobs:
         timeout-minutes: 5
         uses: actions/upload-artifact@v7
         with:
-          name: package-evidence-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          name: package-evidence-${{ matrix.os }}-${{ matrix.artifact }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
           path: |
             ${{ runner.temp }}/rpipe-package-evidence/
             ${{ runner.temp }}/rpipe-wheel-smoke/
