@@ -28,6 +28,7 @@ AUTOMATIC_RULES = frozenset(PIP_ROOTS)
 REVIEW_RULES = frozenset({"temp", "squirrel"})
 PLAN_SECONDS = 300
 PIP_PREVIEW_SECONDS = 6
+MAX_POST_BYTES = 1024
 PAGES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -275,6 +276,18 @@ def create_server(port: int, demo: bool) -> ThreadingHTTPServer:
         def local_request(self) -> bool:
             return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
 
+        def reject_post(self, status: int, message: str) -> None:
+            # Closing a Windows TCP connection with unread request bytes can
+            # reset the connection before the client receives the response.
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if 0 < length <= MAX_POST_BYTES:
+                    self.connection.settimeout(1)
+                    self.rfile.read(length)
+            except (OSError, ValueError):
+                pass
+            self.json_response(status, {"error": message})
+
         def do_GET(self) -> None:
             if not self.local_request():
                 self.json_response(403, {"error": "请从工作台的本地地址打开。"})
@@ -291,18 +304,18 @@ def create_server(port: int, demo: bool) -> ThreadingHTTPServer:
 
         def do_POST(self) -> None:
             if not self.local_request() or self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
-                self.json_response(403, {"error": "仅接受本地工作台发起的操作。"})
+                self.reject_post(403, "仅接受本地工作台发起的操作。")
                 return
             is_category_demo = category_demo is not None and self.path in CATEGORY_ROUTES
             if self.path not in ("/api/inventory", "/api/cleanup", "/api/pip-preview") and not is_category_demo:
-                self.json_response(404, {"error": "入口不存在。"})
+                self.reject_post(404, "入口不存在。")
                 return
             if self.headers.get_content_type() != "application/json":
-                self.json_response(415, {"error": "请求需要 JSON。"})
+                self.reject_post(415, "请求需要 JSON。")
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 1024:
+                if not 0 < length <= MAX_POST_BYTES:
                     raise ValueError
                 request = json.loads(self.rfile.read(length))
                 if not isinstance(request, dict):
