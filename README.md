@@ -1,14 +1,14 @@
 # 磁盘清理 Disk Cleanup
 
-Windows 本地磁盘盘点与清理原型。按盘列出主要占用、可用空间和清理候选。当前通过 Python 3.13 在 Windows x64 验证，直接运行源码即可。
-
-Agent 的清理分级和执行流程见 [磁盘清理 Skill](skills/disk-cleanup/SKILL.md)。
+Disk Cleanup 是 Windows 本地磁盘盘点与清理工具。先用 Python 3.10 或更新版本[从源码安装并启动工作台](#使用)，选盘扫描后查看实际候选和未核验范围，确认清理清单后再执行，最后到「清理回执」查看结果。Agent 接到指定文件或目录时，按[名单清理流程](#agent-按名单清理)生成预览，另行取得逐文件授权后才执行。当前可从源码安装，正式安装包待发，见[产品发布页](https://github.com/DreamSoul-AI/disk-cleanup/releases)。
 
 ## 使用
 
-在 Windows 上用 Python 3.10 或更新版本安装并启动工作台。磁盘清理工具只使用 Python 标准库。
+在 Windows 上用 Python 3.10 或更新版本安装并启动工作台。下面从已集成本轮 CLI 的 `dev` 获取源码；已经下载该版本时，从源码根目录执行最后两行。运行时只使用 Python 标准库。
 
 ```powershell
+git clone --branch dev https://github.com/DreamSoul-AI/disk-cleanup.git
+Set-Location disk-cleanup
 python -m pip install .
 disk-cleanup-dashboard --open
 ```
@@ -19,7 +19,9 @@ disk-cleanup-dashboard --open
 python -B .\src\disk_cleanup\dashboard.py --open
 ```
 
-本地工作台启动后先读取固定磁盘容量。勾选磁盘并点「开始盘点」，查看主要目录、未核验范围和可搜索的清理前路径清单。点「一键清理」只处理清单中再次通过复核的 pip 缓存。仅靠路径、后缀和时间识别的用户临时文件，以及 Squirrel 安装包，均列入「待复核」。候选凭证五分钟内有效且只能用一次，清理后可查看按盘汇总和逐文件回执。
+1. 勾选磁盘并点「开始盘点」，查看主要目录、未核验范围和清理前路径清单。
+2. 核对清单及「判断依据」，确认要执行时再点「一键清理」。工作台按本次凭证复核 pip 缓存。仅靠路径、后缀和时间识别的用户临时文件，以及 Squirrel 安装包，在工作台中留待单独复核。候选凭证有效期五分钟，只能使用一次。
+3. 打开「清理回执」，查看按盘汇总与逐文件结果。
 
 文件清单默认按逻辑大小从大到小排序，可切换为从小到大或按路径排序。回执还可以把未删除的文件排在前面。加 `--demo` 可体验模拟清理。服务只监听 `127.0.0.1`，可在启动终端用 Ctrl+C 退出。
 
@@ -28,6 +30,8 @@ python -B .\src\disk_cleanup\dashboard.py --open
 盘点后可展开单个候选的「判断依据」。页面区分文件元数据、缓存结构和已读的安装清单内容，并显示来源路径及待核验项。Squirrel 候选会引用 `RELEASES` 中对应的行号和片段。盘点本身不验证安装包内容，也不读取普通文件正文。
 
 只想检查 pip 时，点「只读预览 pip 缓存」。工作台只检查当前 pip 25.3 报告的本机固定盘缓存目录，按原有规则匹配 `http`、`http-v2` 和 `wheels`。逐文件展示判断依据，读取受限、跳过重解析点或达到扫描时间上限时列出未核验范围。这个入口不接受用户指定路径，不会启动按盘盘点，也不生成清理凭证。
+
+## 命令行盘点与规则预览
 
 ```powershell
 disk-cleanup --tool disk_inventory
@@ -39,21 +43,28 @@ disk-cleanup --tool disk_cleanup --preview --json
 
 逐盘 JSON 保留原有 `cleanup_preview`。`cleanup_summary` 另列本次观察到的候选、未核验路径与原因、实际释放状态。容量为 `null` 表示未知或未测得，盘点的实际释放状态始终为 `not_run`。
 
-真实清理入口是 `--tool disk_cleanup --confirm --json`，由用户明确要求清理时调用。当前仅处理符合规则的 pip 25.3 缓存、用户 Temp 顶层旧 `.tmp` 及经 Squirrel 清单核实的旧安装包。执行时复核文件身份及占用，结果分开报告已删文件逻辑量和所在卷可用空间净变化。
-
 ## Agent 按名单清理
 
-在 Windows 上，指定一个绝对目录或用 `--drive D` 盘点一个固定盘。文件明细默认返回前 500 个观察到的路径。需要深入时，直接把目标子目录作为新的扫描根。JSON 包含卷容量与空闲、目录热点、逐文件身份和覆盖缺口。Markdown 与 JSON 互相指向，输出文件需要使用新路径。
+先读[磁盘清理 Skill](skills/disk-cleanup/SKILL.md)，再按任务范围选择一个绝对目录，或用 `--drive` 盘点一个固定盘。文件明细默认返回前 500 个观察到的路径。需要深入时，直接把目标子目录作为新的扫描根。JSON 包含卷容量与空闲、目录热点、逐文件身份和覆盖缺口。Markdown 与 JSON 互相指向，输出文件需要使用新路径。
 
 ```powershell
-disk-cleanup scan-scope --root "D:\workspace\scratch" --report scan.json --markdown scan.md
-disk-cleanup preview-targets --report scan.json --file "cache\example.tmp" --plan preview.json
-disk-cleanup apply-plan --plan preview.json --confirm "<用户已确认的 confirmation_id>"
+disk-cleanup scan-scope --root "<待盘点目录的绝对路径>" --report scan.json --markdown scan.md
+disk-cleanup preview-targets --report scan.json --file "<扫描报告中的文件路径>" --plan preview.json
 ```
 
 可重复传入 `--file`，用报告中的相对路径或对应绝对路径。显式传入 `--directory` 时，只有扫描覆盖完整且逐文件明细没有截断，才会从报告展开该目录内的确切文件。执行前审阅 `file_results` 中状态为 `ready` 的项目，保留其他状态和原因。工具检查身份和占用，文件用途及可重建依据由接手方核对。
 
-预览通过当前 Windows 用户的 DPAPI 封存，10 分钟内有效。同机、同用户、同计划路径下获得独立确认后执行一次，计划旁的 `.used` 文件记录凭证已消费。执行直接删除清单中再次通过检查的文件。目录、未选文件和预览后新增的文件均保留。部分结果或拒绝会返回退出码 1，仍可从标准输出读取 JSON。盘点大小、已删逻辑字节和卷空闲净变化分开报告。[Windows 数据保护说明](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
+把待清理的确切文件与预览交给用户确认，获准后才用该计划的 `confirmation_id` 执行。预览由当前 Windows 用户的 DPAPI 封存，有效期十分钟，同机、同用户和同计划路径下只能执行一次。
+
+```powershell
+disk-cleanup apply-plan --plan preview.json --confirm "<用户已确认的 confirmation_id>"
+```
+
+执行后从标准输出读取 JSON 回执和 `file_results`；退出码为 1 时也要回读部分结果或拒绝原因。盘点大小、已删逻辑字节和卷空闲净变化分开报告。计划旁的 `.used` 文件记录凭证已消费。目录、未选文件和预览后新增的文件均保留。[Windows 数据保护说明](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
+
+## 旧版规则清理入口
+
+旧版 `disk-cleanup --tool disk_cleanup --confirm --json` 会重新扫描可访问的固定盘，再按规则复核文件身份和占用后执行。当前规则覆盖 pip 25.3 缓存、用户 Temp 顶层旧 `.tmp` 及经 Squirrel 清单核实的旧安装包。这个入口需要用户另外授权固定盘规则清理。指定文件或目录的清理请使用已确认的逐文件计划。
 
 ## 开发验证
 
