@@ -24,6 +24,8 @@
 
 工作台和命令行发起盘点与规则预览。Windows 层提供目录边界检查、文件身份复核和清理执行。工作台的 pip 只读预览限定在 pip 自报的受支持缓存目录中，提供逐文件依据和未核验原因。执行入口独立校验适用范围与清理凭证。
 
+Agent 交接入口沿用 Windows 层的目录和文件句柄。范围扫描输出逐文件身份，预览从该报告提取明确目标，执行前在锁定的目录链和排他文件句柄下复核。能力与调用示例见[按名单清理](../README.md#agent-按名单清理)。
+
 磁盘清理演示由页面上方的同一个按钮依次完成扫描和清理。扫描结果和回执先按数据用途分组，再显示来源应用和清理项。选中状态由各项合成规则决定。清理操作用演示凭证锁定选中样本并复检身份。覆盖不足可单独展开查看，接口保留逐盘回执，真实执行入口使用自己的凭证。
 
 <a id="modules"></a>
@@ -32,6 +34,7 @@
 | 职责 | 入口 |
 | --- | --- |
 | 命令行、目录统计与规则摘要 | [disk_tool.py](../src/disk_cleanup/disk_tool.py) |
+| Agent 范围扫描、逐文件预览和执行凭证 | [targeted_cleanup.py](../src/disk_cleanup/targeted_cleanup.py) |
 | Windows 原生访问、候选匹配与执行 | [windows_cleanup.py](../src/disk_cleanup/windows_cleanup.py) |
 | 本地工作台、只读接口与演示数据 | [dashboard.py](../src/disk_cleanup/dashboard.py)、[web](../src/disk_cleanup/web/) |
 | 应用清理演示与隔离样本 | [category_demo.py](../src/disk_cleanup/category_demo.py)、[应用清理演示页面](../src/disk_cleanup/web/category-demo.html) |
@@ -58,3 +61,5 @@ Windows 是本机扫描与清理的首个目标。Ubuntu 路径覆盖演示和�
 ## 运行命令与回执
 
 本地测试和隔离执行命令见[开发验证](../README.md#开发验证)。GitHub Actions 运行[单元与集成测试](../.github/workflows/unit-tests.yml)，分别进行 [wheel 与源码包安装验证](../.github/workflows/package-check.yml)。真实盘点与本地验证的详细回执保存在本机的忽略目录 .tmp/disk-cleanup/。
+
+2026-12-17 在 Windows、Python 3.13.9 上验证 Agent 交接入口。测试覆盖精确名单、目录展开、权限缺口、计划篡改与重放、文件变化、硬链接、文件占用和目录联接。隔离安装的 wheel 通过包检查，真实验证仅只读扫描已有交接回执目录。

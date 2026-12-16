@@ -36,12 +36,16 @@ description: 使用 Disk Cleanup 盘点固定磁盘、预览缓存、模拟清�
 | 查看已安装工具 | `disk-cleanup --tool-info` 返回 Windows 工具元数据 |
 | 查看某个固定盘空间 | `disk-cleanup --tool disk_inventory --drive C --json`，替换或重复盘符，按需加 `--seconds-per-drive` |
 | 只看实际 pip 缓存 | Windows 工作台的「只读预览 pip 缓存」检查受支持版本自报的缓存目录，返回文件、证据和未核验范围，此模式的清理凭证为空 |
+| 接手指定盘符或目录 | `disk-cleanup scan-scope --root <绝对目录> --report scan.json --markdown scan.md`，固定盘也可用 `--drive`。读 `coverage` 和 `files` 后按确切路径挑选 |
+| 预览与执行确切文件 | `disk-cleanup preview-targets --report scan.json --file <报告内路径> --plan preview.json`。审阅 `file_results`，获得单独授权后才用 `disk-cleanup apply-plan --plan preview.json --confirm <已审阅的确认ID>` |
 | 体验分类和清理 | `disk-cleanup-dashboard --demo --open`，进入「磁盘清理演示」。顶部按钮依次扫描、模拟清理 |
 | 在已有清单上清理第 1 级 | 正常 Windows 工作台先按盘盘点，核对自动候选和本轮凭证的全部目标。凭证五分钟内有效且只能用一次，按该清单复检后执行 |
 
 旧 CLI 的 `disk-cleanup --tool disk_cleanup --preview` 会检查可访问固定盘的已知规则位置。对应的 `--confirm` 会重新扫描并处理包括旧临时文件和经核验的 Squirrel 包在内的默认规则，执行范围是符合默认规则的所有可访问固定盘。常规 Skill 清理以正常工作台的限定凭证为执行边界。macOS 的实盘规则待验证。
 
 读 JSON 时，盘点使用 `cleanup_summary.observed_candidate_logical_bytes` 和 `cleanup_summary.unverified_locations`，工作台实际选中量取 `cleanup_plan.targets`。真实清理回执使用 `removed_logical_bytes`、`free_change_bytes` 和 `file_results`。
+
+路径交接优先核对 `coverage`、`file_details_omitted` 及清单原因。要按目录选取，先对目标子目录取得完整明细，再用 `preview-targets --directory` 展开；只让 Agent 基于实际依据选定目标。扫描报告与独立执行权限分开。退出码 1 仍读取 JSON，并按项核对部分结果。禁止将准确名单改走固定盘通用确认入口。
 
 ## 依据
 
