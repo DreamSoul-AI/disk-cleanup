@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN" class="category-page-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>磁盘清理演示 · Disk Cleanup</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+  <script defer src="/category-demo.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell header-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"></span><div>磁盘清理<small>Disk Cleanup</small></div></div>
+      <a class="quiet page-link" href="/">返回原演示</a>
+    </div>
+  </header>
+  <main class="shell category-demo">
+    <section class="category-hero" aria-labelledby="category-title">
+      <div>
+        <span class="connection" data-mode="demo"><i></i>演示数据</span>
+        <h1 id="category-title">磁盘清理</h1>
+        <p>扫描后自动勾选可重建的缓存。</p>
+        <div class="category-action-row">
+          <button class="primary category-next" id="category-action" type="button"><span class="scan-icon" aria-hidden="true"></span><span id="category-action-label">扫描</span></button>
+          <p id="category-action-summary" class="category-action-summary" aria-live="polite"></p>
+        </div>
+      </div>
+      <img class="category-hero-image" src="/category-drive-hero.png" width="540" height="300" alt="">
+    </section>
+    <div id="notice" class="notice" aria-live="polite" hidden></div>
+    <section id="category-selection" aria-labelledby="category-list-title" hidden>
+      <div class="section-heading"><h2 id="category-list-title">扫描结果</h2></div>
+      <div id="category-list" class="category-group-list"></div>
+    </section>
+    <section id="category-results" aria-labelledby="category-results-title" hidden>
+      <div class="section-heading"><h2 id="category-results-title">模拟清理结果</h2></div>
+      <div id="category-result-list" class="category-group-list"></div>
+    </section>
+    <details id="category-coverage" class="panel category-coverage" hidden>
+      <summary>查看未核验范围</summary>
+      <div id="category-coverage-list"></div>
+    </details>
+  </main>
+</body>
+</html>

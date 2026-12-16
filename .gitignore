@@ -220,10 +220,10 @@ __marimo__/
 .streamlit/secrets.toml
 
 # ---------------------------------------------------------------------------
-# RPipe additions (above: github/gitignore Python.gitignore @ ce1ed77)
+# Project-specific additions (above: github/gitignore Python.gitignore @ ce1ed77)
 # ---------------------------------------------------------------------------
 
-# pyenv: RPipe is a library and is tested on several Python versions
+# pyenv: the project is tested on several Python versions
 .python-version
 
 # Environments: keep an example file in Git
@@ -234,19 +234,6 @@ __marimo__/
 /.tmp/
 /shared
 /.test-*/
-
-# Study artifacts: regenerate from the tracked declarations and docs
-studies/**/runs/
-studies/**/shared
-studies/**/scripts/
-studies/**/index.json
-studies/**/process.json
-studies/**/activity.json
-studies/**/provenance.json
-
-# Local transaction/ownership records are not research reports
-studies/**/docs/*.tmp
-studies/**/docs/*.claim
 
 # Local input/model/output aliases and runtime folders (including symlink entries)
 /data

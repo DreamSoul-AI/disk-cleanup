@@ -1,0 +1,376 @@
+{
+  "mode": "inventory",
+  "status": "partial",
+  "seconds_per_drive": 6,
+  "volumes": {
+    "C": {
+      "status": "partial",
+      "directory": "C:\\",
+      "capacity_bytes": 549755813888,
+      "free_bytes": 127131031962,
+      "observed_logical_bytes": 249322851533,
+      "entries": [
+        {
+          "name": "Windows",
+          "logical_bytes": 92771293594
+        },
+        {
+          "name": "Users",
+          "logical_bytes": 70007966925
+        },
+        {
+          "name": "Program Files",
+          "logical_bytes": 44775034061
+        },
+        {
+          "name": "Program Files (x86)",
+          "logical_bytes": 19971597926
+        },
+        {
+          "name": "ProgramData",
+          "logical_bytes": 13743895347
+        },
+        {
+          "name": "其他顶层文件",
+          "logical_bytes": 8053063680
+        }
+      ],
+      "coverage": {
+        "directories_listed": 1640,
+        "unfinished_directories": 72,
+        "reparse_points": 5,
+        "errors": {
+          "PermissionError": 3
+        },
+        "time_budget_reached": true
+      },
+      "cleanup_preview": {
+        "status": "partial",
+        "rule_locations": [
+          {
+            "rule": "http-v2",
+            "path": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2",
+            "candidate_logical_bytes": 794821632,
+            "counts": {
+              "candidates": 4
+            }
+          },
+          {
+            "rule": "temp",
+            "path": "C:\\Users\\LocalUser\\AppData\\Local\\Temp",
+            "candidate_logical_bytes": 36700160,
+            "counts": {
+              "candidates": 2,
+              "skipped_access_denied": 3
+            }
+          }
+        ],
+        "counts": {
+          "candidates": 6,
+          "skipped_access_denied": 3
+        },
+        "candidate_logical_bytes": 831521792,
+        "removed_logical_bytes": 0,
+        "free_change_bytes": null
+      },
+      "cleanup_summary": {
+        "observed_candidate_logical_bytes": 831521792,
+        "observed_candidate_files": 6,
+        "unverified_locations": [
+          {
+            "path": "C:\\Users\\LocalUser\\AppData\\Local\\Temp",
+            "rule": "temp",
+            "reason_counts": {
+              "skipped_access_denied": 3
+            }
+          }
+        ],
+        "unverified_logical_bytes": null,
+        "release": {
+          "status": "not_run",
+          "free_change_bytes": null
+        }
+      }
+    },
+    "D": {
+      "status": "complete",
+      "directory": "D:\\",
+      "capacity_bytes": 1099511627776,
+      "free_bytes": 449468327526,
+      "observed_logical_bytes": 516899314074,
+      "entries": [
+        {
+          "name": "Projects",
+          "logical_bytes": 228492260147
+        },
+        {
+          "name": "Games",
+          "logical_bytes": 179851755520
+        },
+        {
+          "name": "Media",
+          "logical_bytes": 82355997901
+        },
+        {
+          "name": "Downloads",
+          "logical_bytes": 26199300506
+        }
+      ],
+      "coverage": {
+        "directories_listed": 1307,
+        "unfinished_directories": 0,
+        "reparse_points": 0,
+        "errors": {},
+        "time_budget_reached": false
+      },
+      "cleanup_preview": {
+        "status": "complete",
+        "rule_locations": [],
+        "counts": {
+          "candidates": 0
+        },
+        "candidate_logical_bytes": 0,
+        "removed_logical_bytes": 0,
+        "free_change_bytes": null
+      },
+      "cleanup_summary": {
+        "observed_candidate_logical_bytes": 0,
+        "observed_candidate_files": 0,
+        "unverified_locations": [],
+        "unverified_logical_bytes": 0,
+        "release": {
+          "status": "not_run",
+          "free_change_bytes": null
+        }
+      }
+    },
+    "E": {
+      "status": "complete",
+      "directory": "E:\\",
+      "capacity_bytes": 2199023255552,
+      "free_bytes": 1353881065882,
+      "observed_logical_bytes": 744962077491,
+      "entries": [
+        {
+          "name": "Archive",
+          "logical_bytes": 343812132045
+        },
+        {
+          "name": "SteamLibrary",
+          "logical_bytes": 264999482163
+        },
+        {
+          "name": "Backups",
+          "logical_bytes": 105441447117
+        },
+        {
+          "name": "Installer",
+          "logical_bytes": 30709016166
+        }
+      ],
+      "coverage": {
+        "directories_listed": 1307,
+        "unfinished_directories": 0,
+        "reparse_points": 0,
+        "errors": {},
+        "time_budget_reached": false
+      },
+      "cleanup_preview": {
+        "status": "complete",
+        "rule_locations": [
+          {
+            "rule": "squirrel",
+            "path": "E:\\SquirrelTemp",
+            "candidate_logical_bytes": 278921216,
+            "counts": {
+              "candidates": 1
+            }
+          }
+        ],
+        "counts": {
+          "candidates": 1
+        },
+        "candidate_logical_bytes": 278921216,
+        "removed_logical_bytes": 0,
+        "free_change_bytes": null
+      },
+      "cleanup_summary": {
+        "observed_candidate_logical_bytes": 278921216,
+        "observed_candidate_files": 1,
+        "unverified_locations": [],
+        "unverified_logical_bytes": 0,
+        "release": {
+          "status": "not_run",
+          "free_change_bytes": null
+        }
+      }
+    },
+    "F": {
+      "status": "complete",
+      "directory": "F:\\",
+      "capacity_bytes": 4398046511104,
+      "free_bytes": 3727172619469,
+      "observed_logical_bytes": 619656406631,
+      "entries": [
+        {
+          "name": "Sync",
+          "logical_bytes": 232894601626
+        },
+        {
+          "name": "Media",
+          "logical_bytes": 197675869798
+        },
+        {
+          "name": "Backups",
+          "logical_bytes": 144633023693
+        },
+        {
+          "name": "Downloads",
+          "logical_bytes": 44452911514
+        }
+      ],
+      "coverage": {
+        "directories_listed": 1307,
+        "unfinished_directories": 0,
+        "reparse_points": 0,
+        "errors": {},
+        "time_budget_reached": false
+      },
+      "cleanup_preview": {
+        "status": "complete",
+        "rule_locations": [],
+        "counts": {
+          "candidates": 0
+        },
+        "candidate_logical_bytes": 0,
+        "removed_logical_bytes": 0,
+        "free_change_bytes": null
+      },
+      "cleanup_summary": {
+        "observed_candidate_logical_bytes": 0,
+        "observed_candidate_files": 0,
+        "unverified_locations": [],
+        "unverified_logical_bytes": 0,
+        "release": {
+          "status": "not_run",
+          "free_change_bytes": null
+        }
+      }
+    }
+  },
+  "discovery_errors": {},
+  "cleanup_examples": {
+    "C": [
+      {
+        "path": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2\\1\\4\\8\\c\\2\\148c2b15dee484a766e7ec074e635b71f7128099490b811f1b7bae61",
+        "rule": "http-v2",
+        "logical_bytes": 512,
+        "status": "skipped_in_use",
+        "evidence": {
+          "kind": "cache_layout",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2",
+          "facts": [
+            "示例路径匹配 pip HTTP 缓存键，并有对应的缓存元数据与内容文件。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取缓存内容，重建仍依赖下载来源可用。"
+        }
+      },
+      {
+        "path": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2\\1\\4\\8\\c\\2\\148c2b15dee484a766e7ec074e635b71f7128099490b811f1b7bae61.body",
+        "rule": "http-v2",
+        "logical_bytes": 155189248,
+        "status": "skipped_in_use",
+        "evidence": {
+          "kind": "cache_layout",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2",
+          "facts": [
+            "示例路径匹配 pip HTTP 缓存键，并有对应的缓存元数据与内容文件。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取缓存内容，重建仍依赖下载来源可用。"
+        }
+      },
+      {
+        "path": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2\\8\\7\\7\\8\\c\\8778ce0eea77e71f16b13ad10a8efec0c3d73c5f95893bfbc6a73e4c",
+        "rule": "http-v2",
+        "logical_bytes": 512,
+        "status": "removed",
+        "evidence": {
+          "kind": "cache_layout",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2",
+          "facts": [
+            "示例路径匹配 pip HTTP 缓存键，并有对应的缓存元数据与内容文件。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取缓存内容，重建仍依赖下载来源可用。"
+        }
+      },
+      {
+        "path": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2\\8\\7\\7\\8\\c\\8778ce0eea77e71f16b13ad10a8efec0c3d73c5f95893bfbc6a73e4c.body",
+        "rule": "http-v2",
+        "logical_bytes": 639631360,
+        "status": "removed",
+        "evidence": {
+          "kind": "cache_layout",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\pip\\Cache\\http-v2",
+          "facts": [
+            "示例路径匹配 pip HTTP 缓存键，并有对应的缓存元数据与内容文件。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取缓存内容，重建仍依赖下载来源可用。"
+        }
+      }
+    ]
+  },
+  "review_examples": {
+    "E": [
+      {
+        "path": "E:\\SquirrelTemp\\ExampleTool-1.2.0-full.nupkg",
+        "rule": "squirrel",
+        "logical_bytes": 278921216,
+        "evidence": {
+          "kind": "manifest",
+          "source": "E:\\SquirrelTemp\\RELEASES",
+          "facts": [
+            "示例清单记录 ExampleTool-1.2.0-full.nupkg，大小为 278,921,216 字节。",
+            "示例清单中的 SHA-1：facf3866a1255850848dd8fc24e291105f9625a7"
+          ],
+          "limit": "此次只展示示例清单的字段。没有验证安装包内容或更新器状态。",
+          "line": 1,
+          "excerpt": "SHA-1：facf3866a1255850848dd8fc24e291105f9625a7 ExampleTool-1.2.0-full.nupkg 278921216"
+        }
+      }
+    ],
+    "C": [
+      {
+        "path": "C:\\Users\\LocalUser\\AppData\\Local\\Temp\\background-export.tmp",
+        "rule": "temp",
+        "logical_bytes": 11534336,
+        "evidence": {
+          "kind": "metadata",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\Temp",
+          "facts": [
+            "示例文件位于用户 Temp 顶层，扩展名为 .tmp。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取正文，无法确认应用是否还能重建该文件。"
+        }
+      },
+      {
+        "path": "C:\\Users\\LocalUser\\AppData\\Local\\Temp\\setup-session-old.tmp",
+        "rule": "temp",
+        "logical_bytes": 25165824,
+        "evidence": {
+          "kind": "metadata",
+          "source": "C:\\Users\\LocalUser\\AppData\\Local\\Temp",
+          "facts": [
+            "示例文件位于用户 Temp 顶层，扩展名为 .tmp。",
+            "示例的创建和修改时间符合扫描保留期，且只有一个硬链接。"
+          ],
+          "limit": "未读取正文，无法确认应用是否还能重建该文件。"
+        }
+      }
+    ]
+  }
+}

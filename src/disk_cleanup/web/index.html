@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>磁盘清理 · Disk Cleanup</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell header-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"></span><div>磁盘清理<small>Disk Cleanup</small></div></div>
+      <div class="connection" id="connection" aria-live="polite"><i></i>连接本地服务</div>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="heading">
+      <div><h1>磁盘概览</h1><p>查看空间去向，预览所选磁盘的清理候选。</p></div>
+      <div class="actions">
+        <a class="secondary page-link" id="category-demo-link" href="/category-demo" hidden>磁盘清理演示</a>
+        <button class="secondary" id="back-to-disks" type="button" hidden>返回磁盘概览</button>
+        <button class="secondary" id="refresh" type="button"><span aria-hidden="true">↻</span> 刷新容量</button>
+        <button class="secondary" id="pip-preview" type="button" hidden disabled>只读预览 pip 缓存</button>
+        <button class="primary" id="scan" type="button" disabled><span class="scan-icon" aria-hidden="true"></span><span id="scan-label">开始盘点</span></button>
+        <button class="primary" id="cleanup" type="button" hidden disabled><span class="clean-icon" aria-hidden="true">✓</span><span id="cleanup-label">一键清理</span></button>
+      </div>
+    </div>
+    <div id="notice" class="notice" aria-live="polite" hidden></div>
+    <section class="panel" id="pip-preview-panel" aria-labelledby="pip-preview-title" hidden>
+      <div class="panel-heading"><div><h2 id="pip-preview-title">pip 缓存只读预览</h2><p id="pip-preview-caption"></p></div></div>
+      <div id="pip-preview-results"></div>
+    </section>
+    <section class="overview" aria-label="磁盘空间汇总">
+      <div class="overview-space">
+        <span class="hero-label">可用空间</span>
+        <div class="hero-value" id="free-total">—</div>
+        <div class="usage" id="total-meter" role="meter" aria-label="存储使用比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+        <div class="hero-foot"><span id="used-total">等待读取</span><span id="capacity-total"></span></div>
+      </div>
+      <div class="overview-item">
+        <span class="hero-label">清理候选</span><div class="summary-value" id="candidate-total">—</div>
+        <small id="candidate-caption">等待盘点</small>
+      </div>
+      <div class="overview-item">
+        <span class="hero-label" id="release-heading">实际释放</span><div class="summary-value" id="release-total">—</div>
+        <small id="release-caption">本次未执行清理</small>
+      </div>
+    </section>
+    <section class="disks-section" aria-labelledby="disks-title">
+      <div class="section-heading"><div><h2 id="disks-title">本地磁盘</h2><p id="selection">等待发现磁盘</p></div><button type="button" class="quiet" id="select-all" disabled>全选</button></div>
+      <div class="drives" id="drives"></div>
+    </section>
+    <section class="details-grid" aria-label="当前磁盘详情">
+      <article class="panel details">
+        <div class="panel-heading">
+          <div><h2 id="detail-title">盘点详情</h2><p id="detail-caption">选择磁盘后查看。</p></div>
+          <div class="tabs" aria-label="详情类型">
+            <button type="button" id="tab-usage" aria-pressed="true">空间占用</button>
+            <button type="button" id="tab-candidates" aria-pressed="false">清理候选</button>
+            <button type="button" id="tab-result" aria-pressed="false" hidden>清理回执</button>
+          </div>
+        </div>
+        <div id="detail-rows"></div>
+      </article>
+      <aside class="panel coverage" aria-labelledby="coverage-title">
+        <div class="panel-heading"><h2 id="coverage-title">扫描覆盖</h2></div>
+        <div id="coverage-data"></div>
+      </aside>
+    </section>
+  </main>
+</body>
+</html>

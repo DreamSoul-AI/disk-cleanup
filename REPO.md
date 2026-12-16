@@ -1,48 +1,17 @@
-# RPipe 仓库约定
+# 磁盘清理仓库约定
 
+## 产品与研发入口
 
+- [项目首页](README.md) 维护 Windows 盘点、预览、清理和验证的使用入口。
+- [研发文档导航](docs/README.md) 维护设计、代码职责、开发计划和验证入口。
+- 项目代码在 [src/disk_cleanup](src/disk_cleanup/)，隔离验证在 [tests/disk_cleanup](tests/disk_cleanup/)。
+- 工作分支经 PR 进入 dev，发布经 dev → main 的 PR。沿用 [分支流转检查](.github/workflows/branch-flow.yml)，提交、合并和发布按已获授权执行。
 
-研发流水线模板与两柱结构宿主。源码职责、固定依赖和 Study 执行入口从项目文档取得。
+## 执行与验证
 
-
-
-## 研发入口
-
-
-
-- [项目首页](README.md) 维护用途、安装和使用方式。
-
-- [研发文档导航](docs/README.md) 定位现行设计、计划与历史记录。
-
-
-
-## 九、RPipe项目补充
-
-
-
-- 新对话使用简短、清晰的主题名，只保留主题与必要限定，保留用户手动设定的标题
-
-- RPipe是研究者可直接修改的research pipeline模板和starting point，本仓源码、能力状态、使用命令、两柱设计及成果入口从[README](README.md)进入；保持structure／flow方向，具体职责和实现约束以本仓两份设计为准，不为旧studies或下游重建兼容层
-
-- 本仓设计正文呈现当前目标及必要取舍，实现差距进入开发计划；旧接口清理步骤归计划，实际调用取证和演进归日期记录。每类设计保持唯一完整Markdown，研究计划与开发计划独立
-
-- 架构任务另读关联资料中的“软件架构设计 Software Architecture Design”通用调研、大纲、端侧智能体案例及来源索引，从质量场景推导职责、接口、状态与依赖，按本仓规模裁剪。自动执行研究另定位自动化研究规范草稿、AutoResearch README和巡检规则，读取资料不构成自动启动授权
-
-- 项目经验维护在`docs/经验 Learnings/<接收仓库名>.md`，按本次实际工作记录问题、方法、工具、验证和未确认项；详细经过引用开发／运行记录。本仓经验条目已有Git提交保存后按用户确认从队列清理，历史从提交和日期记录追溯；清理与workspace接收或规则采纳分别判断，是否汇集及提出issue／PR按实际授权执行
-
-- 实验按本仓研究计划先准入再扩大，逐项记录数据、模型／规模、算法、指标、设备、实际精度、依赖、seed、来源和预算。流程变动采用新version／Run ID，保留失败和重复结果，不以退出码、通过数、同seed或短探针替代科学质量，不挑成功重复代替验收
-
-- 当前用户已授权本项目计划内的硬件自适应预算：按研究计划准入、实测估算和停止规则自主决定常规墙钟、内存及磁盘预算；科学协议变化、付费与发布仍按各自授权处理。本项目授权不自动推广为共用研发规则
-
-- 每个测试进程使用独立临时目录，不拿真实输入或旧Run作清理fixture。临时脚本、缓存及核验输出放忽略的任务目录，运行物和大报告放调用方明确的外部根；科学参数、静态输入、schema、来源元数据和许可证按用途保留，不按扩展名删除
-
-- 读取不启动、不清理、不发布。执行完成、科学质量和证据完整分别判断，日志不替代正式状态；取消只处理本次拥有且可核验的资源，保留首错及清理异常。清理前核用途、消费者、执行占用、来源保全及授权，不删除不明文件或其他任务成果，不强推共享历史
-
-- dayan、SD、量化内嵌的固定`src/rpipe/`副本保留其历史身份，不私改或自动迁移。修复先在RPipe验证，另获授权后才按完整提交、成员／哈希及MIT许可整套同步和验收，不以逐文件补丁冒充同一来源；这不改变本仓自身`src/rpipe/`的合法源码职责
-
-- 本仓工作分支经PR进入dev，发布由dev经发布PR进入main；按当前阶段授权核规定审查与必需检查，自检不冒充独立Approve。Draft、合并、autoMerge、发布、付费及下游同步分别遵守当前授权，具体停止点由开发计划与用户最新要求维护，不将历史阶段禁令永久堆入本文件
-
-
+- 盘点只读取文件和卷信息，时间预算到达时保留部分结果。清理执行接受已验证的规则或用户独立确认的逐文件预览清单，删除前复核文件身份和占用。真实盘验证使用只读入口。删除测试使用新建的样本目录。
+- Disk Cleanup 运行时使用 Python 标准库。Windows 验证本机行为，Ubuntu 验证跨平台演示。Package Check 分别验证已安装的 wheel 与源码发行包。GitHub Actions 入口见 [测试](.github/workflows/unit-tests.yml) 和 [打包](.github/workflows/package-check.yml)。
+- 原始盘点、安装验证和测试回执放在 Git 忽略的 .tmp/disk-cleanup/。测试进程使用独立临时目录，避免误用真实输入或其他任务的样本。
 
 ## 共用协作约定
 
@@ -54,7 +23,7 @@
 
 - 经验按主题记录问题、做法、适用条件与证据，沿用项目现有入口。新项目可按需使用 `docs/经验 Learnings/`。
 
-- 新增双语调研文档采用“通用调研 General Search”和“文献调研 Literature Search”。需要集中维护正文、大纲和索引时，按课题组织到现有入口或 `docs/调研 Search/`。既有文件按项目约定维护。
+- 新增双语调研文档采用“通用调研 General Search”和“文献调研 Literature Search”，按各自职责维护；同课题正文、大纲与来源索引就近组织，现行位置见下文文档布局与研发导航。
 
 
 
@@ -79,3 +48,10 @@
 - 单项更新：[Workspace ea16de5](https://github.com/DreamSoul-AI/workspace/tree/ea16de5eda676aadaeefc1897ce0b83c062de2b6)。采用常规问题直接处理、结合目标和进度主动建议下一步；Knowledge 能力更新沿 [Workspace 教程](https://github.com/DreamSoul-AI/workspace/blob/main/资料/教程和工具/使用教程.md#workspace-与-knowledge-更新) 默认接入，保留通用与个人来源、项目专有约定和原整版基线。
 - 单项更新：[Workspace f020aa5](https://github.com/DreamSoul-AI/workspace/tree/f020aa5b6965766f7308fa31b0836e478c9da914)。采用加粗只包文字、所有标点放在外面的统一写法，移除未采用的本机配置默认目录及专门忽略项；配置位置和相应保护沿用项目约定，保留其他规则及原整版基线。
 - 单项更新：[Workspace a9da11e](https://github.com/DreamSoul-AI/workspace/tree/a9da11e30412aa3ec52a88cf76150da129b5063b)。文档按用途和目标读者组织正文，补齐独立阅读所需的背景与依据；保留原整版采用基线及项目约定。
+
+
+## 本轮文档布局
+
+通用调研、文献调研按各自职责在 `docs/` 下维护，同课题的大纲与正文就近保存；导航见 [研发文档](docs/README.md)。已有设计、两类计划与记录沿现行位置分别维护，不为分类建立空目录。
+
+- 目录职责局部采用 [Workspace 0f8d1f9](https://github.com/DreamSoul-AI/workspace/blob/0f8d1f9f5664ea817099ba5e52cd1e671f61475d/templates/software-engineering/AGENTS.template.md)：移除强制 Search 总目录约定，按实际材料维护入口、目录和引用；保留原整版基线及项目专有约定。
