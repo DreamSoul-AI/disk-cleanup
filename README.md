@@ -41,6 +41,20 @@ disk-cleanup --tool disk_cleanup --preview --json
 
 真实清理入口是 `--tool disk_cleanup --confirm --json`，由用户明确要求清理时调用。当前仅处理符合规则的 pip 25.3 缓存、用户 Temp 顶层旧 `.tmp` 及经 Squirrel 清单核实的旧安装包。执行时复核文件身份及占用，结果分开报告已删文件逻辑量和所在卷可用空间净变化。
 
+## Agent 按名单清理
+
+在 Windows 上，指定一个绝对目录或用 `--drive D` 盘点一个固定盘。文件明细默认返回前 500 个观察到的路径。需要深入时，直接把目标子目录作为新的扫描根。JSON 包含卷容量与空闲、目录热点、逐文件身份和覆盖缺口。Markdown 与 JSON 互相指向，输出文件需要使用新路径。
+
+```powershell
+disk-cleanup scan-scope --root "D:\workspace\scratch" --report scan.json --markdown scan.md
+disk-cleanup preview-targets --report scan.json --file "cache\example.tmp" --plan preview.json
+disk-cleanup apply-plan --plan preview.json --confirm "<用户已确认的 confirmation_id>"
+```
+
+可重复传入 `--file`，用报告中的相对路径或对应绝对路径。显式传入 `--directory` 时，只有扫描覆盖完整且逐文件明细没有截断，才会从报告展开该目录内的确切文件。执行前审阅 `file_results` 中状态为 `ready` 的项目，保留其他状态和原因。工具检查身份和占用，文件用途及可重建依据由接手方核对。
+
+预览通过当前 Windows 用户的 DPAPI 封存，10 分钟内有效。同机、同用户、同计划路径下获得独立确认后执行一次，计划旁的 `.used` 文件记录凭证已消费。执行直接删除清单中再次通过检查的文件。目录、未选文件和预览后新增的文件均保留。部分结果或拒绝会返回退出码 1，仍可从标准输出读取 JSON。盘点大小、已删逻辑字节和卷空闲净变化分开报告。[Windows 数据保护说明](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
+
 ## 开发验证
 
 运行项目测试，或在 Windows 上用独立的样本目录复现清理流程。

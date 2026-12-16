@@ -14,10 +14,14 @@ import stat
 import subprocess
 import sys
 import time
+from typing import TYPE_CHECKING
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     __package__ = "disk_cleanup"
+
+if TYPE_CHECKING:
+    from .targeted_cleanup import FileDetails
 
 
 GIB = 1024**3
@@ -128,7 +132,7 @@ def disk_entries(root: Path) -> dict:
     return {"directory": str(root), "coverage": asdict(coverage), "entries": entries}
 
 
-def inventory_volume(root: Path, seconds: int, limit: int) -> dict:
+def inventory_volume(root: Path, seconds: int, limit: int, *, details: "FileDetails | None" = None) -> dict:
     """Rank observed top-level entries without following reparse points."""
     from .windows_cleanup import SHARE_READ_WRITE, pinned_directories
 
@@ -162,18 +166,29 @@ def inventory_volume(root: Path, seconds: int, limit: int) -> dict:
                         metadata = os.lstat(entry.path)
                     except OSError as error:
                         coverage.record_error(error)
+                        if details is not None:
+                            details.gap(path, type(error).__name__)
                         continue
                     if is_reparse_point(metadata):
                         coverage.reparse_points += 1
+                        if details is not None:
+                            details.gap(path, "reparse_point")
                     elif stat.S_ISDIR(metadata.st_mode):
+                        if details is not None and details.protected(path):
+                            details.gap(path, "system_directory")
+                            continue
                         pending.append(path)
                     elif stat.S_ISREG(metadata.st_mode):
+                        if details is not None:
+                            details.file(path)
                         if metadata.st_nlink > 1:
                             identity = (metadata.st_dev, metadata.st_ino)
                             if not metadata.st_ino:
                                 coverage.errors["FileIdentityUnavailable"] = (
                                     coverage.errors.get("FileIdentityUnavailable", 0) + 1
                                 )
+                                if details is not None:
+                                    details.gap(path, "file_identity_unavailable")
                                 continue
                             if identity in seen:
                                 coverage.duplicate_hard_links += 1
@@ -183,12 +198,21 @@ def inventory_volume(root: Path, seconds: int, limit: int) -> dict:
                 directories += not interrupted_directory
         except ValueError:
             coverage.reparse_points += 1
+            if details is not None:
+                details.gap(directory, "reparse_point_or_changed")
         except OSError as error:
             coverage.record_error(error)
+            if details is not None:
+                details.gap(directory, type(error).__name__)
         if interrupted_directory:
+            if details is not None:
+                details.gap(directory, "time_budget")
             break
 
     unfinished = len(pending) + interrupted_directory
+    if details is not None:
+        for directory in pending:
+            details.gap(directory, "time_budget")
     entries = [{"name": name, **asdict(tally)} for name, tally in usage.items()]
     return {
         "status": "partial" if unfinished or coverage.errors or not directories else "complete",
@@ -489,6 +513,9 @@ def cleanup_command(argv: list[str]) -> int:
                  "options": ["--drive", "--seconds-per-drive", "--limit"]},
                 {"name": "disk_cleanup", "required_for_execution": "--confirm",
                  "preview_option": "--preview", "scope": "fixed_volumes_known_rule_locations"},
+                {"name": "scan-scope", "read_only": True, "scope": "one_drive_or_directory", "schema_version": 1},
+                {"name": "preview-targets", "read_only": True, "inputs": ["report", "file", "directory", "plan"]},
+                {"name": "apply-plan", "required_for_execution": "--confirm", "scope": "sealed_plan_only"},
             ],
         }, ensure_ascii=False, indent=2))
         return 0
@@ -575,6 +602,8 @@ def main(argv: list[str] | None = None) -> int:
     scan = actions.add_parser("scan", help="只读扫描一个指定目录")
     scan.add_argument("directory", type=Path)
     preview = actions.add_parser("pip-preview", help="核对当前 Python 的 pip 缓存")
+    from .targeted_cleanup import add_commands, dispatch
+    add_commands(actions, drive_letter)
     for command in (rank, scan):
         command.add_argument("--limit", type=int, default=15)
     for command in (rank, scan, preview):
@@ -582,6 +611,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if os.name != "nt":
         parser.error("需要 Windows")
+    if args.command in ("scan-scope", "preview-targets", "apply-plan"):
+        return dispatch(args)
     if getattr(args, "limit", 1) < 1:
         parser.error("--limit 必须为正整数")
 

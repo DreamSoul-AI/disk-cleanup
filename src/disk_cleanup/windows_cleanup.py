@@ -161,10 +161,12 @@ def filetime_ticks(value: wintypes.FILETIME) -> int:
     return (value.dwHighDateTime << 32) | value.dwLowDateTime
 
 
-def identify(handle: int) -> FileSnapshot:
+def identify(handle: int, *, protect_system: bool = False) -> FileSnapshot:
     info = file_information(handle)
     if info.attributes & REPARSE_OR_DIRECTORY:
         raise ValueError("重解析点或目录")
+    if protect_system and info.attributes & (stat.FILE_ATTRIBUTE_SYSTEM | stat.FILE_ATTRIBUTE_READONLY):
+        raise ValueError("系统文件或只读文件")
     return FileSnapshot(
         info.volume, (info.index_high << 32) | info.index_low,
         (info.size_high << 32) | info.size_low,
@@ -205,7 +207,8 @@ def package_sha1(handle: int) -> str:
 
 
 def remove_group(files: tuple[CandidateFile, ...], *,
-                 outcomes: dict[CandidateFile, str] | None = None) -> tuple[dict, int]:
+                 outcomes: dict[CandidateFile, str] | None = None,
+                 protect_system: bool = False) -> tuple[dict, int]:
     """Recheck every member under pinned directories and exclusive file handles."""
     stats = Counter()
     marked = []
@@ -225,7 +228,7 @@ def remove_group(files: tuple[CandidateFile, ...], *,
                 if item.expected_sha1 is not None:
                     access |= GENERIC_READ
                 handles.append(stack.enter_context(open_file(item.path, access, 0)))
-            current = [identify(handle) for handle in handles]
+            current = [identify(handle, protect_system=protect_system) for handle in handles]
             if any(info.links != 1 for info in current):
                 record("skipped_multiple_links", files)
                 return dict(stats), 0
