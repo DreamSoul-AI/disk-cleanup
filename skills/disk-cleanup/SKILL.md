@@ -51,4 +51,4 @@ description: 使用 Disk Cleanup 盘点固定磁盘、预览缓存、模拟清�
 
 默认选中可重建项参考 360，应用子项和占用保护参考 BleachBit，预览、范围授权和记录回读参考 Mole。系统维护范围按 Windows 自己的支持条件判断。 [360 磁盘清理](https://weishi.360.cn/download/diskclean/) · [BleachBit CleanerML](https://docs.bleachbit.org/cml/cleanerml/) · [Mole Skill](https://github.com/tw93/Mole/blob/72b1e42b051e3ff482274ebf4f69be3da93ca49c/skills/mole/SKILL.md#L35-L43) · [Windows 存储感知](https://support.microsoft.com/en-us/windows/experience/storage-filemanagement/manage-drive-space-with-storage-sense)
 
-产品仓维护完整 Skill、工具和运行说明。 [产品使用说明](../../README.md) · [磁盘清理调研](<../../docs/通用调研 General Search/磁盘清理 通用调研.md>)
+产品仓维护完整 Skill、工具和运行说明。 [产品使用说明](../../README.md) · [磁盘清理调研](<../../docs/磁盘清理 通用调研.md>)
