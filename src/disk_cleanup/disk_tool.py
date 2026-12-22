@@ -21,6 +21,7 @@ if __package__ in (None, ""):
     __package__ = "disk_cleanup"
 
 if TYPE_CHECKING:
+    from .duplicate_review import DuplicateInventory
     from .targeted_cleanup import FileDetails
 
 
@@ -132,14 +133,18 @@ def disk_entries(root: Path) -> dict:
     return {"directory": str(root), "coverage": asdict(coverage), "entries": entries}
 
 
-def inventory_volume(root: Path, seconds: int, limit: int, *, details: "FileDetails | None" = None) -> dict:
-    """Rank observed top-level entries without following reparse points."""
+def inventory_volume(
+    root: Path, seconds: float, limit: int, *,
+    details: "FileDetails | DuplicateInventory | None" = None, depth: int = 1,
+) -> dict:
+    """Rank observed paths by depth without following reparse points."""
     from .windows_cleanup import SHARE_READ_WRITE, pinned_directories
 
     deadline = time.monotonic() + seconds
     cutoff = time.time_ns() - 14 * 86400 * 10**9
     pending = deque([root])
     usage = defaultdict(Usage)
+    subdirectories = [defaultdict(Usage) for _ in range(depth - 1)]
     coverage = Coverage()
     seen = set()
     total = free = None
@@ -180,7 +185,7 @@ def inventory_volume(root: Path, seconds: int, limit: int, *, details: "FileDeta
                         pending.append(path)
                     elif stat.S_ISREG(metadata.st_mode):
                         if details is not None:
-                            details.file(path)
+                            details.file(path, metadata)
                         if metadata.st_nlink > 1:
                             identity = (metadata.st_dev, metadata.st_ino)
                             if not metadata.st_ino:
@@ -194,7 +199,10 @@ def inventory_volume(root: Path, seconds: int, limit: int, *, details: "FileDeta
                                 coverage.duplicate_hard_links += 1
                                 continue
                             seen.add(identity)
-                        usage[path.relative_to(root).parts[0]].add(metadata, cutoff)
+                        parts = path.relative_to(root).parts
+                        usage[parts[0]].add(metadata, cutoff)
+                        for level in range(2, min(depth, len(parts) - 1) + 1):
+                            subdirectories[level - 2][parts[:level]].add(metadata, cutoff)
                 directories += not interrupted_directory
         except ValueError:
             coverage.reparse_points += 1
@@ -214,7 +222,7 @@ def inventory_volume(root: Path, seconds: int, limit: int, *, details: "FileDeta
         for directory in pending:
             details.gap(directory, "time_budget")
     entries = [{"name": name, **asdict(tally)} for name, tally in usage.items()]
-    return {
+    report = {
         "status": "partial" if unfinished or coverage.errors or not directories else "complete",
         "directory": str(root),
         "capacity_bytes": total,
@@ -228,6 +236,17 @@ def inventory_volume(root: Path, seconds: int, limit: int, *, details: "FileDeta
             "time_budget_reached": bool(unfinished),
         },
     }
+    if subdirectories:
+        report["subdirectory_hotspots"] = [
+            {
+                "depth": level,
+                "entries": ranked([
+                    {"name": str(Path(*parts)), **asdict(tally)} for parts, tally in paths.items()
+                ], limit),
+            }
+            for level, paths in enumerate(subdirectories, start=2)
+        ]
+    return report
 
 
 def pip_output(*arguments: str) -> str:
@@ -514,6 +533,7 @@ def cleanup_command(argv: list[str]) -> int:
                 {"name": "disk_cleanup", "required_for_execution": "--confirm",
                  "preview_option": "--preview", "scope": "fixed_volumes_known_rule_locations"},
                 {"name": "scan-scope", "read_only": True, "scope": "one_drive_or_directory", "schema_version": 1},
+                {"name": "review-duplicates", "read_only": True, "scope": "explicit_directories", "schema_version": 1},
                 {"name": "preview-targets", "read_only": True, "inputs": ["report", "file", "directory", "plan"]},
                 {"name": "apply-plan", "required_for_execution": "--confirm", "scope": "sealed_plan_only"},
             ],
@@ -602,8 +622,10 @@ def main(argv: list[str] | None = None) -> int:
     scan = actions.add_parser("scan", help="只读扫描一个指定目录")
     scan.add_argument("directory", type=Path)
     preview = actions.add_parser("pip-preview", help="核对当前 Python 的 pip 缓存")
+    from .duplicate_review import add_command, run_command
     from .targeted_cleanup import add_commands, dispatch
     add_commands(actions, drive_letter)
+    add_command(actions)
     for command in (rank, scan):
         command.add_argument("--limit", type=int, default=15)
     for command in (rank, scan, preview):
@@ -611,6 +633,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if os.name != "nt":
         parser.error("需要 Windows")
+    if args.command == "review-duplicates":
+        return run_command(args)
     if args.command in ("scan-scope", "preview-targets", "apply-plan"):
         return dispatch(args)
     if getattr(args, "limit", 1) < 1:
