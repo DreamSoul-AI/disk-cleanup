@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import struct
 import time
 import uuid
 
@@ -92,6 +93,8 @@ kernel.CreateFileW.argtypes = (
 kernel.CreateFileW.restype = wintypes.HANDLE
 kernel.GetFileInformationByHandle.argtypes = (wintypes.HANDLE, ctypes.POINTER(FileInformation))
 kernel.GetFileInformationByHandle.restype = wintypes.BOOL
+kernel.GetFileInformationByHandleEx.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD)
+kernel.GetFileInformationByHandleEx.restype = wintypes.BOOL
 kernel.SetFileInformationByHandle.argtypes = (
     wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD,
 )
@@ -177,6 +180,17 @@ def identify(handle: int, *, protect_system: bool = False) -> FileSnapshot:
 def snapshot(path: Path) -> FileSnapshot:
     with open_file(path, READ_ATTRIBUTES, SHARE_ALL) as handle:
         return identify(handle)
+
+
+def only_unnamed_data_stream(handle: int, size: int) -> bool:
+    buffer = ctypes.create_string_buffer(4096)
+    file_stream_info = 7
+    if not kernel.GetFileInformationByHandleEx(handle, file_stream_info, buffer, len(buffer)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    next_offset, name_bytes, stream_size, _ = struct.unpack_from("<IIqq", buffer)
+    return next_offset == 0 and stream_size == size and name_bytes == len("::$DATA".encode("utf-16-le")) and (
+        buffer[24:24 + name_bytes] == "::$DATA".encode("utf-16-le")
+    )
 
 
 def old_enough(info: FileSnapshot, cutoff: int) -> bool:

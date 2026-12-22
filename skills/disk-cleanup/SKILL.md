@@ -31,6 +31,8 @@ description: 使用 Disk Cleanup 盘点固定磁盘、预览缓存、模拟清�
 
 ## 当前工具入口
 
+旧工作区、备份或历史归档先调用一次 `disk-cleanup review-duplicates --root <旧归档> --keep-root <现行工作区>`。`roots` 给占用热点，`groups` 给相同内容与可核实的保留位置，`comparison` 给覆盖缺口。按大小汇总为一份结果，将需要判断的项目集中说明。归档内路径引用、占用和文件身份仍须在实际处理前复核，执行沿用确切名单。
+
 | **用途** | **入口与范围** |
 | --- | --- |
 | 查看已安装工具 | `disk-cleanup --tool-info` 返回 Windows 工具元数据 |

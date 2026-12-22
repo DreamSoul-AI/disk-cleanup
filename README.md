@@ -43,6 +43,16 @@ disk-cleanup --tool disk_cleanup --preview --json
 
 逐盘 JSON 保留原有 `cleanup_preview`。`cleanup_summary` 另列本次观察到的候选、未核验路径与原因、实际释放状态。容量为 `null` 表示未知或未测得，盘点的实际释放状态始终为 `not_run`。
 
+## 一次核对历史归档
+
+```powershell
+disk-cleanup review-duplicates --root "<旧归档>" --keep-root "<现行工作区>" --report review.json
+```
+
+一次返回三层占用热点、内容相同的文件、指定保留目录里的副本和覆盖缺口。`--root` 和 `--keep-root` 均可重复。默认总预算 30 秒，按大小优先比较至少 1 MiB 的文件。用 `--min-bytes 1` 纳入小文件，用 `--seconds` 调整预算。
+
+`observed_extra_copy_logical_bytes` 是已找到的多余副本逻辑大小，`with_preferred_copy_logical_bytes` 是待整理目录中已在指定保留目录核实到副本的文件大小。两项有重叠。同一归档里内容相同的文件也会列出，需要核对各自的路径引用。命令输出 JSON，`--report` 可另存到被核对目录之外的新文件。实际删除沿用下方的逐文件授权流程。
+
 ## Agent 按名单清理
 
 先读[磁盘清理 Skill](skills/disk-cleanup/SKILL.md)，再按任务范围选择一个绝对目录，或用 `--drive` 盘点一个固定盘。文件明细默认返回前 500 个观察到的路径。需要深入时，直接把目标子目录作为新的扫描根。JSON 包含卷容量与空闲、目录热点、逐文件身份和覆盖缺口。Markdown 与 JSON 互相指向，输出文件需要使用新路径。

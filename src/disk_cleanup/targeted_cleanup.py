@@ -121,7 +121,7 @@ class FileDetails:
         if len(self.gaps) < 100:
             self.gaps.append({"path": str(path.relative_to(self.root)), "reason": reason})
 
-    def file(self, path: Path) -> None:
+    def file(self, path: Path, _metadata: os.stat_result) -> None:
         from .windows_cleanup import snapshot, status_for
 
         if len(self.files) >= self.limit:

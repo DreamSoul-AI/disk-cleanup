@@ -28,6 +28,8 @@ Agent 交接入口沿用 Windows 层的目录和文件句柄。范围扫描输�
 
 磁盘清理演示由页面上方的同一个按钮依次完成扫描和清理。扫描结果和回执先按数据用途分组，再显示来源应用和清理项。选中状态由各项合成规则决定。清理操作用演示凭证锁定选中样本并复检身份。覆盖不足可单独展开查看，接口保留逐盘回执，真实执行入口使用自己的凭证。
 
+历史归档可通过 `review-duplicates` 一次核对。命令接收待整理目录和可选的保留目录，先在同一次遍历中汇总三层热点，再按尺寸从大到小比对相同大小的文件。到达总时间预算后返回已核验结果和覆盖缺口。相同内容提供副本证据，路径引用、保留副本复核和执行授权由后续逐文件流程负责。
+
 <a id="modules"></a>
 ## 源码与验证入口
 
@@ -35,6 +37,7 @@ Agent 交接入口沿用 Windows 层的目录和文件句柄。范围扫描输�
 | --- | --- |
 | 命令行、目录统计与规则摘要 | [disk_tool.py](../src/disk_cleanup/disk_tool.py) |
 | Agent 范围扫描、逐文件预览和执行凭证 | [targeted_cleanup.py](../src/disk_cleanup/targeted_cleanup.py) |
+| 归档占用、重复内容与保留位置 | [duplicate_review.py](../src/disk_cleanup/duplicate_review.py) 复用目录扫描元数据，并用 Windows 只读句柄核对文件身份和内容 |
 | Windows 原生访问、候选匹配与执行 | [windows_cleanup.py](../src/disk_cleanup/windows_cleanup.py) |
 | 本地工作台、只读接口与演示数据 | [dashboard.py](../src/disk_cleanup/dashboard.py)、[web](../src/disk_cleanup/web/) |
 | 应用清理演示与隔离样本 | [category_demo.py](../src/disk_cleanup/category_demo.py)、[应用清理演示页面](../src/disk_cleanup/web/category-demo.html) |
