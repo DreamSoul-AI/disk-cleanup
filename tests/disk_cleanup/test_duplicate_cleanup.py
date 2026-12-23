@@ -218,3 +218,58 @@ def test_partial_scan_stays_partial_after_selected_files_are_removed(tmp_path, m
     )
     assert receipt["counts"] == {"removed": 1}
     assert receipt["status"] == "partial" and receipt["scan_status"] == "partial"
+
+
+@pytest.mark.parametrize("plan_available", [True, False])
+def test_consumed_plan_without_journal_returns_unknown_scope(tmp_path, plan_available):
+    old, kept, plan = fixtures(tmp_path)
+    for name in ("one", "two"):
+        (old / name).write_bytes(name.encode())
+        (kept / name).write_bytes(name.encode())
+    _, prepared = preview(old, kept, plan)
+    marker = plan.with_name(plan.name + ".used")
+    marker.write_text(prepared["confirmation_id"] + "\n", encoding="utf-8")
+    if not plan_available:
+        plan.unlink()
+    code, result = cli("--plan", plan, "--result")
+    assert code == 1 and result["status"] == "partial"
+    assert result["reason"] == "journal_missing_after_consumption"
+    assert result["journal_missing"] and result["journal_incomplete"]
+    assert result["free_change_bytes"] is None and result["file_results"] == []
+    assert result["outcome_unknown_complete"] == plan_available
+    if plan_available:
+        assert result["scope_status"] == "plan_available"
+        assert {r["path"] for r in result["outcome_unknown"]} == {"one", "two"}
+        assert execute(plan, prepared)[1]["status"] == "rejected"
+    else:
+        assert result["scope_status"] == "unavailable" and result["roots"] is None
+    assert marker.read_text(encoding="utf-8") == prepared["confirmation_id"] + "\n"
+    assert all((old / name).exists() and (kept / name).exists() for name in ("one", "two"))
+    assert not plan.with_name(plan.name + ".events.jsonl").exists()
+
+
+@pytest.mark.parametrize("tail", [b'{"path":"\xe4\xb8', b'{"event":', b'{"event":"completed"}'])
+def test_recovery_keeps_complete_events_and_marks_remaining_plan_unknown(tmp_path, tail):
+    old, kept, plan = fixtures(tmp_path)
+    for name in ("finished", "verified", "unrecorded"):
+        (old / name).write_bytes(name.encode())
+        (kept / name).write_bytes(name.encode())
+    _, prepared = preview(old, kept, plan)
+    plan.with_name(plan.name + ".used").write_text(prepared["confirmation_id"], encoding="utf-8")
+    events = [
+        {"event": "started"},
+        {"event": "result", "root": 0, "path": "finished", "status": "removed", "logical_bytes": 8},
+        {"event": "result", "root": 0, "path": "earlier", "status": "skipped_changed", "logical_bytes": 2},
+        {"event": "verified_before_delete", "root": 0, "path": "verified"},
+    ]
+    journal = plan.with_name(plan.name + ".events.jsonl")
+    content = b"".join((json.dumps(e, ensure_ascii=False) + "\n").encode("utf-8") for e in events) + tail
+    journal.write_bytes(content)
+    code, result = cli("--plan", plan, "--result")
+    assert code == 1 and result["status"] == "partial" and result["journal_incomplete"]
+    assert [r["path"] for r in result["file_results"]] == ["finished", "earlier"]
+    assert {r["path"] for r in result["outcome_unknown"]} == {"verified", "unrecorded"}
+    assert result["outcome_unknown_complete"] and result["free_change_bytes"] is None
+    assert journal.read_bytes() == content
+    assert execute(plan, prepared)[1]["status"] == "rejected"
+    assert all((old / name).exists() for name in ("finished", "verified", "unrecorded"))

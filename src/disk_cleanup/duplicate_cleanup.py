@@ -245,24 +245,56 @@ def read_result(args):
         return plans.read_json(receipt, "duplicate_cleanup")
     rows = []
     journal_incomplete = False
-    with artifact(path, ".events.jsonl").open(encoding="utf-8") as stream:
-        for line in stream:
-            try:
-                rows.append(json.loads(line))
-            except json.JSONDecodeError:
-                journal_incomplete = True
-                break
+    journal_missing = False
+    journal = artifact(path, ".events.jsonl")
+    try:
+        stream = journal.open("rb")
+    except FileNotFoundError:
+        if not os.path.lexists(artifact(path, ".used")):
+            raise
+        journal_missing = journal_incomplete = True
+    else:
+        with stream:
+            for raw_line in stream:
+                # Writers flush newline-terminated UTF-8 events. A torn last
+                # line cannot establish a completed operation.
+                if not raw_line.endswith(b"\n"):
+                    journal_incomplete = True
+                    break
+                try:
+                    rows.append(json.loads(raw_line.decode("utf-8")))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    journal_incomplete = True
+                    break
     completed = [r["receipt"] for r in rows if r["event"] == "completed"]
     if completed:
         return completed[-1]
     results = [r for r in rows if r["event"] == "result"]
     known = {(r["root"], r["path"]) for r in results}
-    unknown = [r for r in rows if r["event"] == "verified_before_delete" and (r["root"], r["path"]) not in known]
-    return {"schema_version": 1, "mode": "duplicate_cleanup", "status": "partial",
-            "reason": "interrupted_execution", "file_results": results, "outcome_unknown": unknown,
-            "journal_incomplete": journal_incomplete,
-            "free_change_bytes": None, "journal_path": str(artifact(path, ".events.jsonl"))}
-
+    unknown = {(r["root"], r["path"]): r for r in rows
+               if r["event"] == "verified_before_delete" and (r["root"], r["path"]) not in known}
+    roots = None
+    scope_status = "unavailable"
+    scope_error = None
+    try:
+        plan = plans.read_json(path, "duplicate_preview")
+        roots = plan["roots"]
+        for row in plan["file_results"]:
+            key = (row["root"], row["path"])
+            if row["status"] == "ready" and key not in known:
+                unknown.setdefault(key, row)
+        scope_status = "plan_available"
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        scope_error = str(error)
+    return {
+        "schema_version": 1, "mode": "duplicate_cleanup", "status": "partial",
+        "reason": "journal_missing_after_consumption" if journal_missing else "interrupted_execution",
+        "plan_path": str(path), "roots": roots, "scope_status": scope_status, "scope_error": scope_error,
+        "file_results": results, "outcome_unknown": list(unknown.values()),
+        "outcome_unknown_complete": scope_status == "plan_available",
+        "journal_missing": journal_missing, "journal_incomplete": journal_incomplete,
+        "free_change_bytes": None, "journal_path": str(journal),
+    }
 
 def run_command(args):
     from . import windows_cleanup as win
