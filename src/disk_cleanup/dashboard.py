@@ -42,11 +42,18 @@ PAGES = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
 CATEGORY_PAGES = {
+    "/cleanup-demo": ("cleanup-demo.html", "text/html; charset=utf-8"),
+    "/cleanup-demo.css": ("cleanup-demo.css", "text/css; charset=utf-8"),
+    "/cleanup-demo.js": ("cleanup-demo.js", "text/javascript; charset=utf-8"),
     "/category-demo": ("category-demo.html", "text/html; charset=utf-8"),
     "/category-demo.js": ("category-demo.js", "text/javascript; charset=utf-8"),
     "/category-drive-hero.png": ("category-drive-hero.png", "image/png"),
 }
-CATEGORY_ROUTES = tuple(f"/api/category-demo/{action}" for action in ("scan", "prepare", "cancel", "execute"))
+CATEGORY_PAGES.update({
+    f"/design-{name}.svg": (f"design-{name}.svg", "image/svg+xml")
+    for name in ("folder", "storage", "chevron", "chevron-mask", "check", "check-mask")
+})
+CATEGORY_ROUTES = tuple(f"/api/category-demo/{action}" for action in ("scan", "prepare", "cancel", "execute", "execute-stream"))
 
 
 @dataclass
@@ -347,6 +354,9 @@ def create_server(port: int, demo: bool) -> ThreadingHTTPServer:
 
         def handle_category_demo(self, request: dict) -> None:
             action = self.path.rsplit("/", 1)[1]
+            if action == "execute-stream":
+                self.handle_category_stream(request)
+                return
             try:
                 if action == "scan":
                     result = category_demo.scan(request)
@@ -359,6 +369,36 @@ def create_server(port: int, demo: bool) -> ThreadingHTTPServer:
                 self.json_response(error.status, {"error": str(error)})
             except OSError:
                 self.json_response(503, {"error": "隔离样本无法访问，请重新盘点。"})
+
+        def handle_category_stream(self, request: dict) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            connected = True
+
+            def emit(event):
+                nonlocal connected
+                if not connected:
+                    return
+                try:
+                    self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8"))
+                    self.wfile.flush()
+                    # Pace disposable samples so each actual event remains visible.
+                    if event["type"] in ("working", "file"):
+                        time.sleep(0.15)
+                except OSError:
+                    connected = False
+
+            try:
+                result = category_demo.finish(request, execute=True, emit=emit)
+                emit({"type": "result", "result": result})
+            except DemoRequestError as error:
+                emit({"type": "error", "status": error.status, "error": str(error)})
+            except OSError:
+                emit({"type": "error", "status": 503, "error": "样本处理未完成，请保留已返回的逐项结果。"})
 
         def handle_inventory(self, request: dict) -> None:
             nonlocal pending

@@ -51,6 +51,36 @@ def dashboard_client(*, demo):
             thread.join(timeout=10)
 
 
+@pytest.mark.parametrize("demo", [True, False])
+def test_figma_frontend_assets_are_only_served_in_demo_mode(demo):
+    with dashboard.create_server(0, demo=demo) as server:
+        worker = Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            for route, mime in (
+                ("/cleanup-demo", "text/html"),
+                ("/cleanup-demo.js", "text/javascript"),
+                ("/cleanup-demo.css", "text/css"),
+                ("/design-folder.svg", "image/svg+xml"),
+                ("/design-storage.svg", "image/svg+xml"),
+                ("/design-chevron.svg", "image/svg+xml"),
+            ):
+                connection = HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+                try:
+                    connection.request("GET", route)
+                    response = connection.getresponse()
+                    body = response.read()
+                    assert response.status == (200 if demo else 404)
+                    if demo:
+                        assert response.getheader("Content-Type").startswith(mime)
+                        assert body
+                finally:
+                    connection.close()
+        finally:
+            server.shutdown()
+            worker.join(timeout=10)
+
+
 def test_category_demo_validates_scan_scope_and_review_only_categories():
     route = "/api/category-demo"
     with dashboard_client(demo=True) as post:
@@ -71,6 +101,46 @@ def test_category_demo_validates_scan_scope_and_review_only_categories():
         assert post(f"{route}/scan", {"drives": ["F"]})[0] == 200
         assert post(f"{route}/execute", {"token": plan["token"]})[0] == 409
         assert post(f"{route}/prepare", {**select, "options": ["wheels"]})[0] == 409
+
+
+def test_category_stream_reports_actual_file_results_and_rejects_replay():
+    with dashboard.create_server(0, demo=True) as server:
+        worker = Thread(target=server.serve_forever)
+        worker.start()
+
+        def post(action, body):
+            connection = HTTPConnection("127.0.0.1", server.server_port, timeout=20)
+            try:
+                connection.request("POST", f"/api/category-demo/{action}", json.dumps(body), {
+                    "Content-Type": "application/json", "Origin": f"http://127.0.0.1:{server.server_port}",
+                })
+                response = connection.getresponse()
+                if action == "execute-stream":
+                    assert response.getheader("Content-Type").startswith("application/x-ndjson")
+                    return [json.loads(line) for line in response]
+                return json.loads(response.read())
+            finally:
+                connection.close()
+
+        try:
+            scan = post("scan", {})
+            options = [option["id"] for cat in scan["categories"] for option in cat["options"] if option["selectable"]]
+            plan = post("prepare", {"scan_id": scan["scan_id"], "options": options})
+            events = post("execute-stream", {"token": plan["token"]})
+            assert events[0]["type"] == "started" and events[-1]["type"] == "result"
+            files = [event for event in events if event["type"] == "file"]
+            assert [event["completed"] for event in files] == list(range(1, events[0]["total"] + 1))
+            receipt = {file["path"]: file for volume in events[-1]["result"]["volumes"].values() for file in volume["files"]}
+            assert all(receipt[event["path"]]["status"] == event["status"] for event in files)
+            assert {event["status"] for event in files} >= {"removed", "skipped_changed", "skipped_in_use", "failed"}
+            for index, event in enumerate(events):
+                if event["type"] == "file":
+                    assert any(previous["type"] == "working" and previous["path"] == event["path"] for previous in events[:index])
+            assert post("execute-stream", {"token": plan["token"]})[0]["status"] == 409
+            assert post("execute-stream", {"token": "bad", "path": "C:/"})[0]["type"] == "error"
+        finally:
+            server.shutdown()
+            worker.join(timeout=20)
 
 
 def test_category_demo_scan_defaults_to_all_demo_drives():

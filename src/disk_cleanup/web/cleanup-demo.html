@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light"><title>磁盘清理 · 交互试用</title>
+  <link rel="stylesheet" href="/cleanup-demo.css">
+  <script defer src="/cleanup-demo.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand"><img src="/design-storage.svg" width="28" height="28" alt=""><strong>磁盘清理</strong><span>交互试用 · 示例数据</span></header>
+    <section class="toolbar" aria-label="扫描与清理">
+      <div><h1 id="title">找回可用空间</h1><p id="subtitle">一次扫描，看看哪些缓存可以放心处理。</p></div>
+      <button id="action" class="primary" type="button">开始扫描</button>
+    </section>
+    <p id="notice" role="alert" hidden></p>
+    <div id="content"></div>
+    <footer>只处理工具生成的隔离样本，不扫描或清理本机文件。进度为交互演示，容量来自样本清单。</footer>
+  </main>
+</body>
+</html>

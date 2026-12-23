@@ -22,6 +22,12 @@ def main() -> None:
         "disk_cleanup/web/category-demo.html",
         "disk_cleanup/web/category-demo.js",
         "disk_cleanup/web/category-drive-hero.png",
+        "disk_cleanup/web/cleanup-demo.html",
+        "disk_cleanup/web/cleanup-demo.js",
+        "disk_cleanup/web/cleanup-demo.css",
+        "disk_cleanup/web/design-folder.svg",
+        "disk_cleanup/web/design-storage.svg",
+        "disk_cleanup/web/design-chevron.svg",
     }
     assert expected_files.issubset(str(file) for file in installed.files or ())
     assert Path(dashboard.__file__).is_relative_to(Path(sys.prefix))
