@@ -53,6 +53,20 @@ disk-cleanup review-duplicates --root "<旧归档>" --keep-root "<现行工作�
 
 `observed_extra_copy_logical_bytes` 是已找到的多余副本逻辑大小，`with_preferred_copy_logical_bytes` 是待整理目录中已在指定保留目录核实到副本的文件大小。两项有重叠。同一归档里内容相同的文件也会列出，需要核对各自的路径引用。命令输出 JSON，`--report` 可另存到被核对目录之外的新文件。实际删除沿用下方的逐文件授权流程。
 
+## 批量清理重复副本
+
+Agent 收到“把旧目录里已有完整副本的文件清掉”后，可一次生成包含扫描结果的批量预览。指定保留目录，审阅清理项和旧路径用途，已有授权覆盖时直接接着执行。
+
+```powershell
+disk-cleanup cleanup-duplicates --root "<旧目录>" --keep-root "<保留目录>" --plan "<范围外的新计划.json>"
+disk-cleanup cleanup-duplicates --plan "<范围外的新计划.json>" --confirm "<本次 confirmation_id>"
+disk-cleanup cleanup-duplicates --plan "<范围外的新计划.json>" --result
+```
+
+预览默认 30 秒、最小文件 1 MiB、最多 25 个重复组。可用 `--seconds`、`--min-bytes`、`--limit` 调整。待整理目录和保留目录均可重复指定，须互不重叠。计划列出确切文件及其保留副本，默认只纳入保留目录中有相同内容的文件。同一旧目录内的重复件、独有文件和保护项留在扫描结果中。
+
+执行凭证由当前 Windows 用户封存，十分钟内有效，同路径只执行一次。写前重新锁定文件和保留副本，检查身份、内容、链接及占用。部分失败继续返回逐项状态。回执区分已删逻辑字节和每盘空闲净变化，保存在计划旁的 `.receipt.json`，过程记录在 `.events.jsonl`。`--result` 可在返回中断后回查已完成项和结果未知项。取消时保留预览即可。详见[批量清理设计与验证](docs/批量重复文件清理.md)。
+
 ## Agent 按名单清理
 
 先读[磁盘清理 Skill](skills/disk-cleanup/SKILL.md)，再按任务范围选择一个绝对目录，或用 `--drive` 盘点一个固定盘。文件明细默认返回前 500 个观察到的路径。需要深入时，直接把目标子目录作为新的扫描根。JSON 包含卷容量与空闲、目录热点、逐文件身份和覆盖缺口。Markdown 与 JSON 互相指向，输出文件需要使用新路径。

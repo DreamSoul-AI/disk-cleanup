@@ -534,6 +534,8 @@ def cleanup_command(argv: list[str]) -> int:
                  "preview_option": "--preview", "scope": "fixed_volumes_known_rule_locations"},
                 {"name": "scan-scope", "read_only": True, "scope": "one_drive_or_directory", "schema_version": 1},
                 {"name": "review-duplicates", "read_only": True, "scope": "explicit_directories", "schema_version": 1},
+                {"name": "cleanup-duplicates", "scope": "explicit_directories_with_keep_copy",
+                 "required_for_execution": "--confirm", "result_option": "--result"},
                 {"name": "preview-targets", "read_only": True, "inputs": ["report", "file", "directory", "plan"]},
                 {"name": "apply-plan", "required_for_execution": "--confirm", "scope": "sealed_plan_only"},
             ],
@@ -623,9 +625,11 @@ def main(argv: list[str] | None = None) -> int:
     scan.add_argument("directory", type=Path)
     preview = actions.add_parser("pip-preview", help="核对当前 Python 的 pip 缓存")
     from .duplicate_review import add_command, run_command
+    from . import duplicate_cleanup
     from .targeted_cleanup import add_commands, dispatch
     add_commands(actions, drive_letter)
     add_command(actions)
+    duplicate_cleanup.add_command(actions)
     for command in (rank, scan):
         command.add_argument("--limit", type=int, default=15)
     for command in (rank, scan, preview):
@@ -635,6 +639,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("需要 Windows")
     if args.command == "review-duplicates":
         return run_command(args)
+    if args.command == "cleanup-duplicates":
+        return duplicate_cleanup.run_command(args)
     if args.command in ("scan-scope", "preview-targets", "apply-plan"):
         return dispatch(args)
     if getattr(args, "limit", 1) < 1:
