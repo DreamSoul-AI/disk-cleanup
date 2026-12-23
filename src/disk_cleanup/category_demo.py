@@ -194,7 +194,7 @@ class CategoryDemo:
             drive: summary([file for file in selected if file["drive"] == drive]) for drive in self.selected_drives
         }}
 
-    def finish(self, body: dict, *, execute: bool) -> dict:
+    def finish(self, body: dict, *, execute: bool, emit=None) -> dict:
         token = body.get("token")
         if set(body) != {"token"} or not isinstance(token, str) or not token.isascii():
             raise DemoRequestError("请使用本轮复核凭证。")
@@ -208,6 +208,8 @@ class CategoryDemo:
             return {"status": "cancelled", "released_logical_bytes": 0}
 
         self.scan_id = ""
+        if emit:
+            emit({"type": "started", "total": len(selected)})
         outcomes = {}
         groups = defaultdict(list)
         for file in selected:
@@ -216,7 +218,16 @@ class CategoryDemo:
             pair_key = path.removesuffix(".body") if file["rule"] == "http-v2" else path
             groups[pair_key].append(path)
         for paths in groups.values():
-            outcomes.update(self.apply_fixture_group(paths))
+            if emit:
+                for path in paths:
+                    emit({"type": "working", "path": path})
+            group_results = self.apply_fixture_group(paths)
+            outcomes.update(group_results)
+            if emit:
+                for index, (path, status) in enumerate(group_results.items(), 1):
+                    emit({"type": "file", "path": path, "status": status,
+                          "completed": len(outcomes) - len(group_results) + index,
+                          "total": len(selected)})
 
         rows = defaultdict(list)
         for file in self.files:

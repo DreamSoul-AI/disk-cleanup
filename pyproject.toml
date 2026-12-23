@@ -37,7 +37,7 @@ packages = ["disk_cleanup"]
 include-package-data = false
 
 [tool.setuptools.package-data]
-disk_cleanup = ["web/*.html", "web/*.css", "web/*.js", "web/*.json", "web/category-drive-hero.png"]
+disk_cleanup = ["web/*.html", "web/*.css", "web/*.js", "web/*.json", "web/*.svg", "web/category-drive-hero.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/disk_cleanup"]
