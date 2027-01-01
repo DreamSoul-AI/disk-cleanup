@@ -70,7 +70,8 @@ def test_truncated_record_is_unknown(service):
 @pytest.mark.parametrize("body,expected", [(None,"missing"),(b'{"mode":',"unverified")])
 def test_missing_or_invalid_report_not_claimed_available(service, body, expected):
     operation_id = uuid4().hex
-    service._write(operation_id, {"mode":"agent_operation","operation_id":operation_id,"status":"complete"}, initial=True)
+    service._write(operation_id, {"mode":"agent_operation","schema_version":1,
+                                 "operation_id":operation_id,"status":"complete"}, initial=True)
     if body is not None:
         service._path(operation_id, ".scan.json").write_bytes(body)
     result = service.read_report(operation_id)
@@ -151,8 +152,82 @@ def test_persistence_failure_is_unknown_not_success(service, monkeypatch):
     monkeypatch.setattr(service, "_write", fail_final)
     operation_id = uuid4().hex
     result = service.scan_scope("fixture", operation_id)
-    assert result["status"] == "unknown" and result["retry_execution"] is False
-    assert service.read_report(operation_id)["operation"]["status"] == "unknown"
+    assert result["operation"]["status"] == "unknown"
+    assert result["operation"]["operation_id"] == operation_id
+    assert result["operation"]["retry_execution"] is False
+    recovered = service.read_report(operation_id)
+    assert recovered["operation"]["status"] == "unknown"
+    assert recovered["report_status"] == "unverified"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Native scan uses Windows")
+@pytest.mark.parametrize("different_scope", [False, True])
+def test_other_operation_report_is_unverified(service, tmp_path, different_scope):
+    other = tmp_path / "other"; other.mkdir()
+    service = AgentService(service.state_dir, {**service.scopes, "other": other})
+    first, second = uuid4().hex, uuid4().hex
+    assert service.scan_scope("fixture", first)["report_status"] == "available"
+    assert service.scan_scope("other" if different_scope else "fixture", second)["report_status"] == "available"
+    service._path(first, ".scan.json").write_bytes(service._path(second, ".scan.json").read_bytes())
+    result = service.read_report(first)
+    assert result["operation"]["operation_id"] == first
+    assert result["report_status"] == "unverified"
+    assert "report" not in result
+
+
+def test_legacy_report_without_binding_is_unverified(service):
+    operation_id = uuid4().hex
+    service._write(operation_id, {"mode": "agent_operation", "schema_version": 1,
+                   "operation_id": operation_id, "status": "complete"}, initial=True)
+    service._path(operation_id, ".scan.json").write_text(
+        json.dumps({"mode": "scope_scan", "schema_version": 1}), encoding="utf-8")
+    assert service.read_report(operation_id)["report_status"] == "unverified"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Native scan uses Windows")
+@pytest.mark.parametrize("field", ["directory", "root_identity"])
+def test_scan_refuses_report_outside_its_bound_scope(service, monkeypatch, field):
+    backend = service._backend_scan
+    def altered(root, seconds, file_limit, report, markdown):
+        result = backend(root, seconds, file_limit, report, markdown)
+        result[field] = "another-root" if field == "directory" else ["another", "identity"]
+        report.write_text(json.dumps(result), encoding="utf-8")
+        return result
+    monkeypatch.setattr(service, "_backend_scan", altered)
+    result = service.scan_scope("fixture", uuid4().hex)
+    assert result["operation"]["status"] == "failed"
+    assert result["report_status"] == "unverified"
+    assert "report" not in result
+
+
+def test_rejection_preserves_operation_envelope(service):
+    operation_id = uuid4().hex
+    result = initialized(service).call({"name": "read_report", "arguments": {"operation_id": operation_id}})
+    data = result["structuredContent"]
+    assert result["isError"] is True
+    assert data["operation"]["status"] == "rejected"
+    assert data["operation"]["operation_id"] == operation_id
+    assert data["operation"]["retry_execution"] is False
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Native scan uses Windows")
+def test_unexpected_failure_keeps_operation_envelope_and_never_replays(service, monkeypatch):
+    operation_id = uuid4().hex
+    def fail(*_):
+        raise RuntimeError("fixture unexpected failure")
+    monkeypatch.setattr(service, "_backend_scan", fail)
+    server = initialized(service)
+    response = server.call({"name": "scan_scope", "arguments": {
+        "scope_id": "fixture", "operation_id": operation_id}})
+    data = response["structuredContent"]
+    assert response["isError"] is True
+    assert json.loads(response["content"][0]["text"]) == data
+    assert data["operation"]["operation_id"] == operation_id
+    assert data["operation"]["status"] == "unknown"
+    assert data["operation"]["retry_execution"] is False
+    monkeypatch.setattr(service, "_backend_scan", lambda *_: pytest.fail("must not replay"))
+    assert server.call({"name": "scan_scope", "arguments": {
+        "scope_id": "fixture", "operation_id": operation_id}})["structuredContent"]["operation"]["status"] == "unknown"
 
 
 def test_protocol_errors_and_oversized_frames(service):

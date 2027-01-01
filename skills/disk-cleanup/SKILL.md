@@ -61,6 +61,8 @@ description: 使用 Disk Cleanup 盘点固定磁盘、预览缓存、模拟清�
 
 启动时由操作者配置获准 scope 和独立状态目录。Agent 先发现能力，发送扫描前生成并保留 operation_id，按 scope_id 调用，完成或断线后按同一 ID 读取历史回执。重复 ID 不重扫，unknown 不自动重放。扫描完成不表示已腾出空间，部分覆盖、报告缺失和无法核验分别记录。
 
+成功和业务错误均从 structuredContent.operation 读取状态及原 operation_id，unknown/rejected 的 retry_execution=false。只有 report_status=available 时才使用 report；它已与该持久操作的摘要、源根路径和身份绑定。被替换、变化或无绑定证据的旧报告为 unverified，不能引用为当前操作的扫描结果。Markdown 是未核验的展示副本，不能代替 JSON 核验。
+
 当前为本地源码候选，尚未安装、注册宿主或发布。Knowledge 只保留本产品的简介和权威入口，完整 Skill、实现和安装调用说明由产品仓维护。真实清理继续走前文已授权的独立流程，不能把本 MCP 报告改作执行凭证。
 
 ## 依据

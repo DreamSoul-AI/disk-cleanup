@@ -2,7 +2,7 @@
 import argparse
 import json
 import sys
-from .agent_service import AgentService
+from .agent_service import AgentService, operation_failure
 
 PROTOCOL = "2025-06-18"
 MAX_MESSAGE = 1024**2
@@ -99,11 +99,11 @@ class Server:
             data = function(**arguments)
             error = data.get("operation", data).get("status") in {"failed", "unknown"}
         except (OSError, ValueError) as failure:
-            data, error = {"status": "rejected", "message": str(failure), "execution_supported": False}, True
+            data, error = operation_failure(arguments.get("operation_id"), "rejected", str(failure)), True
         except Exception as failure:
             print("disk-cleanup adapter error: " + type(failure).__name__, file=sys.stderr)
-            data, error = {"status": "unknown", "operation_id": arguments.get("operation_id"),
-                           "message": "Read durable state; do not replay automatically.", "execution_supported": False}, True
+            data, error = operation_failure(arguments.get("operation_id"), "unknown",
+                                            "Read durable state; do not replay automatically."), True
         return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=True)}],
                 "structuredContent": data, "isError": error}
 

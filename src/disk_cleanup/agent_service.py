@@ -2,6 +2,7 @@
 from argparse import Namespace
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -35,6 +36,16 @@ def contains(root, other):
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def report_digest(value):
+    body = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+def operation_failure(operation_id, status, message, **details):
+    return {"operation": {"operation_id": operation_id, "status": status, "message": message,
+                          "retry_execution": False, **details}, "execution_supported": False}
 
 
 class AgentService:
@@ -139,6 +150,7 @@ class AgentService:
         markdown = self._path(operation_id, ".scan.md")
         value = {"schema_version": 1, "mode": "agent_operation", "operation_id": operation_id,
                  "scope_id": scope_id, "scope_root": str(root), "seconds": seconds, "file_limit": file_limit,
+                 "scope_root_identity": self.identities[str(root)],
                  "status": "running", "started_at": now(),
                  "execution_supported": False, "release": {"status": "not_run", "free_change_bytes": None}}
         with self.guard(root, self.state_dir):
@@ -154,14 +166,21 @@ class AgentService:
                 result = self._backend_scan(root, seconds, file_limit, report, markdown)
                 if result.get("mode") != "scope_scan" or result.get("schema_version") != 1:
                     raise ValueError("底层报告类型不符")
+                persisted = self._read(report)
+                if (persisted.get("directory") != str(root)
+                    or persisted.get("root_identity") != value["scope_root_identity"]
+                    or report_digest(persisted) != report_digest(result)):
+                    raise ValueError("落盘报告与本次扫描范围或返回结果不符")
                 value.update(status="complete" if result.get("status") == "complete" else "partial",
-                             scan_status=result.get("status"), completed_at=now())
+                             scan_status=result.get("status"), completed_at=now(),
+                             report_binding={"operation_id": operation_id, "sha256": report_digest(persisted)})
             except (OSError, ValueError) as error:
                 value.update(status="failed", message=str(error), completed_at=now())
             try:
                 self._write(operation_id, value)
             except (OSError, ValueError):
-                return {**value, "status": "unknown", "persistence": "failed", "retry_execution": False}
+                return operation_failure(operation_id, "unknown", "Completion was not persisted; do not replay.",
+                                         persistence="failed")
         return self.read_report(operation_id)
 
     def read_report(self, operation_id):
@@ -171,14 +190,13 @@ class AgentService:
             except FileNotFoundError:
                 raise
             except (OSError, ValueError):
-                return {"operation": {"operation_id": operation_id, "status": "unknown",
-                                      "reason": "Durable record unreadable or incomplete; do not replay."},
-                        "execution_supported": False}
-            if value.get("mode") != "agent_operation" or value.get("operation_id") != operation_id:
-                return {"operation": {"operation_id": operation_id, "status": "unknown", "reason": "Record identity mismatch."},
-                        "execution_supported": False}
+                return operation_failure(operation_id, "unknown", "Durable record unreadable or incomplete; do not replay.")
+            if (value.get("mode") != "agent_operation" or value.get("schema_version") != 1
+                or value.get("operation_id") != operation_id):
+                return operation_failure(operation_id, "unknown", "Record identity mismatch.")
             if value.get("status") == "running":
-                value = {**value, "status": "unknown", "reason": "No durable completion; do not replay automatically."}
+                value = {**value, "status": "unknown", "retry_execution": False,
+                         "reason": "No durable completion; do not replay automatically."}
             result = {"operation": value, "execution_supported": False}
             try:
                 report = self._read(self._path(operation_id, ".scan.json"))
@@ -189,11 +207,24 @@ class AgentService:
                 report = None
                 result["report_status"] = "unverified"
             if report is not None:
-                if report.get("mode") != "scope_scan" or report.get("schema_version") != 1:
+                binding = value.get("report_binding")
+                try:
+                    verified = (isinstance(binding, dict) and binding.get("operation_id") == operation_id
+                                and value.get("status") in {"complete", "partial"}
+                                and report.get("mode") == "scope_scan" and report.get("schema_version") == 1
+                                and isinstance(value.get("scope_root"), str)
+                                and isinstance(value.get("scope_root_identity"), list)
+                                and report.get("directory") == value["scope_root"]
+                                and report.get("root_identity") == value["scope_root_identity"]
+                                and report_digest(report) == binding.get("sha256"))
+                except ValueError:
+                    verified = False
+                if not verified:
                     result["report_status"] = "unverified"
                 else:
                     result["report"] = report
                     result["report_status"] = "available"
             result["artifacts"] = {"json": str(self._path(operation_id, ".scan.json")),
-                                   "markdown": str(self._path(operation_id, ".scan.md"))}
+                                   "markdown": str(self._path(operation_id, ".scan.md")),
+                                   "markdown_status": "unverified_display_copy"}
             return result

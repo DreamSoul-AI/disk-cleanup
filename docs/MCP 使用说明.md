@@ -52,10 +52,14 @@ python -B -m disk_cleanup.mcp_server --state-dir '<独立报告目录绝对路�
 - operation.complete / partial：已持久化的扫描结论，数据清理未运行
 - operation.failed：本次扫描报错，可能留有部分报告，按 report_status 查看
 - operation.unknown：未能证明持久化完成、旧记录损坏或读取失败，不自动重放
-- report_status：available、missing 或 unverified。只有 available 才提供 report 对象
+- operation.rejected：请求未被接受或记录不存在，保留传入的 operation_id；不得据此重放未知操作
+- 操作工具的成功与业务错误都使用 structuredContent.operation，未知或拒绝结果带 retry_execution=false。MCP 参数或协议错误仍使用 JSON-RPC error
+- report_status：available、missing 或 unverified。只有实际落盘报告与本次持久操作的 SHA-256、根路径及根身份全部匹配时才为 available 并提供 report。其他操作的报告、被改动的报告及缺少绑定证据的旧报告均为 unverified
 - release.status 始终为 not_run。不能把 logical_bytes 当实际释放空间，不能据此判断文件用途、可重建性或可迁移性
 
 历史状态不代表当前磁盘状态。重复读取同一 ID 返回历史报告，文件之后可能变化。报告缺失需另行决定是否重新扫描，工具不会自动重建。
+
+operation.complete 表示曾持久化本次扫描完成，不保证报告之后未被改动；必须同时检查 report_status。绑定以显式状态目录中的操作记录可信为前提，不能抵御同时篡改操作记录和报告。artifacts.markdown 仅供展示，markdown_status=unverified_display_copy，不属于已校验的 JSON report。
 
 ## 四、当前交付边界
 
