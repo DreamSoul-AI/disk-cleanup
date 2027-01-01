@@ -1,5 +1,7 @@
 # 磁盘清理 Disk Cleanup
 
+本地 Agent 工具化候选新增 [MCP 使用说明](<docs/MCP 使用说明.md>)：独立 stdio 进程提供能力发现、限定范围盘点与回执读取。MCP 不提供删除或迁移执行，本候选尚未安装、注册宿主或发布。完整规则由 [产品 Skill](skills/disk-cleanup/SKILL.md) 维护。
+
 Disk Cleanup 是 Windows 本地磁盘盘点与清理工具。先用 Python 3.10 或更新版本[从源码安装并启动工作台](#使用)，选盘扫描后查看实际候选和未核验范围，确认清理清单后再执行，最后到「清理回执」查看结果。Agent 接到指定文件或目录时，按[名单清理流程](#agent-按名单清理)生成预览，另行取得逐文件授权后才执行。当前可从源码安装，正式安装包待发，见[产品发布页](https://github.com/DreamSoul-AI/disk-cleanup/releases)。
 
 ## 使用

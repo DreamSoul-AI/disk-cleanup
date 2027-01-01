@@ -55,6 +55,16 @@ description: 使用 Disk Cleanup 盘点固定磁盘、预览缓存、模拟清�
 
 路径交接优先核对 `coverage`、`file_details_omitted` 及清单原因。要按目录选取，先对目标子目录取得完整明细，再用 `preview-targets --directory` 展开；只让 Agent 基于实际依据选定目标。扫描报告与独立执行权限分开。退出码 1 仍读取 JSON，并按项核对部分结果。禁止将准确名单改走固定盘通用确认入口。
 
+## Agent MCP 候选入口
+
+需要工具发现、限定盘点与回执回读时，先阅读产品仓 [MCP 使用说明](<../../docs/MCP 使用说明.md>)。本候选只注册 `get_capabilities`、`scan_scope`、`read_report`，不提供清理或迁移执行。
+
+启动时由操作者配置获准 scope 和独立状态目录。Agent 先发现能力，发送扫描前生成并保留 operation_id，按 scope_id 调用，完成或断线后按同一 ID 读取历史回执。重复 ID 不重扫，unknown 不自动重放。扫描完成不表示已腾出空间，部分覆盖、报告缺失和无法核验分别记录。
+
+成功和业务错误均从 structuredContent.operation 读取状态及原 operation_id，unknown/rejected 的 retry_execution=false。只有 report_status=available 时才使用 report；它已与该持久操作的摘要、源根路径和身份绑定。被替换、变化或无绑定证据的旧报告为 unverified，不能引用为当前操作的扫描结果。Markdown 是未核验的展示副本，不能代替 JSON 核验。
+
+当前为本地源码候选，尚未安装、注册宿主或发布。Knowledge 只保留本产品的简介和权威入口，完整 Skill、实现和安装调用说明由产品仓维护。真实清理继续走前文已授权的独立流程，不能把本 MCP 报告改作执行凭证。
+
 ## 依据
 
 默认选中可重建项参考 360，应用子项和占用保护参考 BleachBit，预览、范围授权和记录回读参考 Mole。系统维护范围按 Windows 自己的支持条件判断。 [360 磁盘清理](https://weishi.360.cn/download/diskclean/) · [BleachBit CleanerML](https://docs.bleachbit.org/cml/cleanerml/) · [Mole Skill](https://github.com/tw93/Mole/blob/72b1e42b051e3ff482274ebf4f69be3da93ca49c/skills/mole/SKILL.md#L35-L43) · [Windows 存储感知](https://support.microsoft.com/en-us/windows/experience/storage-filemanagement/manage-drive-space-with-storage-sense)
