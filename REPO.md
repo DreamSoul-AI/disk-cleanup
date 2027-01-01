@@ -5,6 +5,7 @@
 - [项目首页](README.md) 维护 Windows 盘点、预览、清理和验证的使用入口。
 - [研发文档导航](docs/README.md) 维护设计、代码职责、开发计划和验证入口。
 - 项目代码在 [src/disk_cleanup](src/disk_cleanup/)，隔离验证在 [tests/disk_cleanup](tests/disk_cleanup/)。
+- Agent MCP 候选入口及状态合同见 [MCP 使用说明](<docs/MCP 使用说明.md>)，设计见 [MCP Agent 接入设计](<docs/MCP Agent 接入设计.md>)。仅注册限定盘点与回执读取，状态目录与授权源分离，不从 MCP 透传通用执行命令。
 - 工作分支经 PR 进入 dev，发布经 dev → main 的 PR。沿用 [分支流转检查](.github/workflows/branch-flow.yml)，提交、合并和发布按已获授权执行。
 
 ## 执行与验证

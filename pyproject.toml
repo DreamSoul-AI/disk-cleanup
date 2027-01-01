@@ -27,6 +27,7 @@ Repository = "https://github.com/DreamSoul-AI/disk-cleanup"
 [project.scripts]
 disk-cleanup = "disk_cleanup.disk_tool:main"
 disk-cleanup-dashboard = "disk_cleanup.dashboard:main"
+disk-cleanup-mcp = "disk_cleanup.mcp_server:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
